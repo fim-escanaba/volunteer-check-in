@@ -1,10 +1,22 @@
 import { useEffect, useState } from 'react'
+import { Navigate, Route, Routes } from 'react-router'
 import { api, type User } from '@/api'
 import { AppShell } from '@/components/AppShell'
 import { appName } from '@/lib/event'
+import { homePath, navFor } from '@/lib/nav'
+import { CheckIn } from '@/pages/CheckIn'
+import { Settings } from '@/pages/Settings'
 import { SignIn } from '@/pages/SignIn'
 
-type AuthState = { status: 'loading' } | { status: 'signed-out' } | { status: 'signed-in'; user: User }
+type AuthState =
+  | { status: 'loading' }
+  | { status: 'signed-out' }
+  | { status: 'signed-in'; user: User }
+
+const PAGES: Record<string, React.ComponentType> = {
+  '/check-in': CheckIn,
+  '/settings': Settings,
+}
 
 export default function App() {
   const [auth, setAuth] = useState<AuthState>({ status: 'loading' })
@@ -22,14 +34,31 @@ export default function App() {
     setAuth({ status: 'signed-out' })
   }
 
-  switch (auth.status) {
-    case 'loading':
-      return null
-    case 'signed-out':
-      return <SignIn onSignedIn={(user) => setAuth({ status: 'signed-in', user })} />
-    case 'signed-in':
-      // The volunteer check-in screen and the admin settings (roster import)
-      // page go here; both are intentionally empty for now.
-      return <AppShell user={auth.user} onSignOut={signOut} />
+  if (auth.status === 'loading') return null
+
+  if (auth.status === 'signed-out') {
+    return (
+      <Routes>
+        <Route
+          path="/"
+          element={<SignIn onSignedIn={(user) => setAuth({ status: 'signed-in', user })} />}
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    )
   }
+
+  const { user } = auth
+  return (
+    <Routes>
+      <Route element={<AppShell user={user} onSignOut={signOut} />}>
+        {navFor(user.role).map(({ path }) => {
+          const Page = PAGES[path]
+          return <Route key={path} path={path} element={<Page />} />
+        })}
+      </Route>
+      {/* Anything else, including another role's pages, goes to this user's home page. */}
+      <Route path="*" element={<Navigate to={homePath(user.role)} replace />} />
+    </Routes>
+  )
 }

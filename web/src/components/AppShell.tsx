@@ -1,30 +1,81 @@
-import type { ReactNode } from 'react'
-import { LogOut } from 'lucide-react'
+import { LogOut, UserRound } from 'lucide-react'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import type { User } from '@/api'
-import { Button } from '@/components/ui/button'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+} from '@/components/ui/sidebar'
 import { appName } from '@/lib/event'
+import { navFor } from '@/lib/nav'
 
-/** Page frame for signed-in users: app name, current user and sign-out. */
-export function AppShell({
-  user,
-  onSignOut,
-  children,
-}: {
-  user: User
-  onSignOut: () => void
-  children?: ReactNode
-}) {
+/** Layout for signed-in users: role-based navigation on the left, page on the right. */
+export function AppShell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+  const { pathname } = useLocation()
+  const items = navFor(user.role)
+  const current = items.find((item) => pathname.startsWith(item.path))
+
   return (
-    <div className="flex min-h-svh flex-col">
-      <header className="flex items-center gap-4 border-b px-6 py-3">
-        <h1 className="mr-auto text-lg font-semibold">{appName()}</h1>
-        <span className="text-sm text-muted-foreground">{user.username}</span>
-        <Button variant="outline" size="sm" onClick={onSignOut}>
-          <LogOut />
-          Sign out
-        </Button>
-      </header>
-      <main className="flex-1 p-6">{children}</main>
-    </div>
+    <SidebarProvider>
+      <Sidebar>
+        <SidebarHeader className="px-4 py-4">
+          <span className="font-semibold leading-tight">{appName()}</span>
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {items.map((item) => (
+                  <SidebarMenuItem key={item.path}>
+                    <SidebarMenuButton asChild isActive={item === current}>
+                      <NavLink to={item.path}>
+                        <item.icon />
+                        <span>{item.label}</span>
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
+        <SidebarFooter>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <div className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground">
+                <UserRound className="size-4" />
+                <span className="truncate">{user.username}</span>
+              </div>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton onClick={onSignOut}>
+                <LogOut />
+                <span>Sign out</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+      </Sidebar>
+
+      <SidebarInset className="bg-muted">
+        <header className="flex h-14 items-center gap-2 border-b bg-card px-4">
+          <SidebarTrigger />
+          <div aria-hidden className="mx-1 h-5 w-px bg-border" />
+          <h1 className="text-base font-medium">{current?.label}</h1>
+        </header>
+        <div className="flex-1 p-6">
+          <Outlet />
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }
