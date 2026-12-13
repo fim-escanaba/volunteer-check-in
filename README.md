@@ -44,8 +44,13 @@ The installer:
 - installs `volunteer-check-in.exe` to `C:\Program Files\Volunteer Check-In`
 - registers it as the `VolunteerCheckIn` Windows service, which starts automatically and restarts if it crashes
 - adds desktop and Start menu shortcuts that open `http://localhost:8420/`
+- asks for **network access** in a dropdown:
+  - **This computer only** (default): the server listens on `127.0.0.1`.
+  - **This computer and other computers on the local network**: the installer sets `VCI_BIND=0.0.0.0` in the service's environment (`HKLM\SYSTEM\CurrentControlSet\Services\VolunteerCheckIn\Environment`). It also adds an inbound Windows Firewall rule named "Volunteer Check-In", which allows TCP 8420 to the app from the local subnet only, on every network profile. Other computers open `http://<computer name>:8420/`, or the computer's IP address. Change the default passwords first.
 
-Uninstalling removes the service and shortcuts but **keeps the data** in `%ProgramData%\VolunteerCheckIn`, so a reinstall picks up where it left off.
+  The choice is remembered on upgrade. Run setup again to change it. Switching back to this computer only removes the firewall rule. For an unattended install, pass `/NETWORK=lan` or `/NETWORK=local`, for example `VolunteerCheckIn-Setup-0.1.0.exe /SILENT /NETWORK=lan`.
+
+Uninstalling removes the service, shortcuts and firewall rule but **keeps the data** in `%ProgramData%\VolunteerCheckIn`, so a reinstall picks up where it left off.
 
 ## Configuration
 

@@ -11,6 +11,8 @@
 #define ServiceName "VolunteerCheckIn"
 #define AppPort "8420"
 #define AppUrl "http://localhost:" + AppPort + "/"
+#define FirewallRule "Volunteer Check-In"
+#define ServiceKey "SYSTEM\CurrentControlSet\Services\" + ServiceName
 
 [Setup]
 ; Never change AppId: it is how upgrades find the existing installation.
@@ -51,8 +53,114 @@ Filename: "{#AppUrl}"; Description: "Open {#AppName}"; Flags: shellexec postinst
 [UninstallRun]
 Filename: "{sys}\net.exe"; Parameters: "stop {#ServiceName}"; Flags: runhidden; RunOnceId: "StopService"
 Filename: "{sys}\sc.exe"; Parameters: "delete {#ServiceName}"; Flags: runhidden; RunOnceId: "DeleteService"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#FirewallRule}"""; Flags: runhidden; RunOnceId: "DeleteFirewallRule"
 
 [Code]
+var
+  NetworkPage: TWizardPage;
+  NetworkCombo: TNewComboBox;
+
+const
+  NetworkLocal = 0;
+  NetworkLan = 1;
+
+{ The network access page: a dropdown choosing who can open the app. The
+  choice is remembered for upgrades, and /NETWORK=local or /NETWORK=lan sets
+  it on the command line (for example with /SILENT). }
+procedure InitializeWizard();
+var
+  Prompt, Help: TNewStaticText;
+  Choice: String;
+begin
+  NetworkPage := CreateCustomPage(wpSelectDir, 'Network access',
+    'Choose which computers can open {#AppName}.');
+
+  Prompt := TNewStaticText.Create(NetworkPage);
+  Prompt.Parent := NetworkPage.Surface;
+  Prompt.Caption := 'Allow access from:';
+
+  NetworkCombo := TNewComboBox.Create(NetworkPage);
+  NetworkCombo.Parent := NetworkPage.Surface;
+  NetworkCombo.Style := csDropDownList;
+  NetworkCombo.Top := Prompt.Top + Prompt.Height + ScaleY(6);
+  NetworkCombo.Width := NetworkPage.SurfaceWidth;
+  NetworkCombo.Items.Add('This computer only');
+  NetworkCombo.Items.Add('This computer and other computers on the local network');
+
+  Help := TNewStaticText.Create(NetworkPage);
+  Help.Parent := NetworkPage.Surface;
+  Help.Top := NetworkCombo.Top + NetworkCombo.Height + ScaleY(12);
+  Help.Width := NetworkPage.SurfaceWidth;
+  Help.AutoSize := False;
+  Help.WordWrap := True;
+  Help.Height := ScaleY(90);
+  Help.Caption :=
+    'Local network access lets other computers and tablets on the same network open the app at ' +
+    'http://' + GetComputerNameString() + ':{#AppPort}/. Setup adds a Windows Firewall rule that ' +
+    'allows port {#AppPort} from the local subnet only.' + #13#10#13#10 +
+    'Change the default passwords before allowing network access. ' +
+    'Run setup again at any time to change this.';
+
+  Choice := Lowercase(ExpandConstant('{param:NETWORK|}'));
+  if Choice = '' then
+    Choice := GetPreviousData('NetworkAccess', 'local');
+  if Choice = 'lan' then
+    NetworkCombo.ItemIndex := NetworkLan
+  else
+    NetworkCombo.ItemIndex := NetworkLocal;
+end;
+
+function LanAccess(): Boolean;
+begin
+  Result := NetworkCombo.ItemIndex = NetworkLan;
+end;
+
+procedure RegisterPreviousData(PreviousDataKey: Integer);
+begin
+  if LanAccess() then
+    SetPreviousData(PreviousDataKey, 'NetworkAccess', 'lan')
+  else
+    SetPreviousData(PreviousDataKey, 'NetworkAccess', 'local');
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  Result := MemoDirInfo + NewLine + NewLine + 'Network access:' + NewLine + Space +
+    NetworkCombo.Items[NetworkCombo.ItemIndex];
+end;
+
+procedure RunNetsh(const Params: String);
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\netsh.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+{ Binds the server to every network interface (VCI_BIND, through the service's
+  environment) and opens the firewall for it, or undoes both. }
+procedure ApplyNetworkAccess();
+begin
+  RunNetsh('advfirewall firewall delete rule name="{#FirewallRule}"');
+  if LanAccess() then
+  begin
+    RegWriteMultiStringValue(HKLM, '{#ServiceKey}', 'Environment', 'VCI_BIND=0.0.0.0');
+    RunNetsh('advfirewall firewall add rule name="{#FirewallRule}" dir=in action=allow ' +
+      'protocol=TCP localport={#AppPort} remoteip=localsubnet profile=any ' +
+      'program="' + ExpandConstant('{app}\{#AppExe}') + '" ' +
+      'description="Lets computers on the local network open {#AppName}."');
+  end
+  else
+    RegDeleteValue(HKLM, '{#ServiceKey}', 'Environment');
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and LanAccess() then
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
+      'Other computers on the network can open http://' + GetComputerNameString() + ':{#AppPort}/';
+end;
+
 function RunSc(const Params: String): Integer;
 var
   ResultCode: Integer;
@@ -89,6 +197,7 @@ begin
     RunSc('description {#ServiceName} "Local server for {#AppName}. Serves {#AppUrl}"');
     { Restart automatically if the server crashes. }
     RunSc('failure {#ServiceName} reset= 86400 actions= restart/5000/restart/5000/restart/30000');
+    ApplyNetworkAccess();
     if RunSc('start {#ServiceName}') <> 0 then
       MsgBox('The {#AppName} service was installed but could not be started. ' +
              'See %ProgramData%\VolunteerCheckIn\server.log for details.', mbError, MB_OK);
