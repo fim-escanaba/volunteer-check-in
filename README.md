@@ -9,7 +9,7 @@ Everything runs on one Windows machine. The installer sets up a background Windo
 | Path | What |
 | --- | --- |
 | `server/` | Rust backend (axum + SQLite via sqlx). Serves the JSON API under `/api` and the built frontend. |
-| `server/migrations/` | Database schema, applied automatically at startup. |
+| `server/migrations/` | Database schema, applied automatically at startup. Never edit a migration that has been released; add a new one. |
 | `web/` | React + TypeScript frontend (Vite, Tailwind CSS, shadcn/ui). Add components with `npx shadcn@latest add <name>` in `web/`. |
 | `installer/setup.iss` | Inno Setup script for the Windows installer. |
 | `scripts/build.ps1` | Builds everything and produces the installer in `dist/`. |
@@ -68,21 +68,27 @@ On first start, when no users exist, the server creates two accounts:
 
 Usernames are not case-sensitive and passwords are. Passwords are stored as Argon2id hashes. Signing in sets an HttpOnly session cookie that lasts 7 days.
 
-## Roster import
+## Volunteer List
 
-Upload a `.csv`, `.xlsx`, `.xls`, `.xlsm` or `.ods` file. Only the first sheet of a workbook is read. The first non-empty row must be a header row. Column names ignore case, spaces and punctuation:
+An admin uploads the volunteer list on the **Settings** page. It can be the FIRST "Attendance & Event Planning" export as `.xlsx` or `.csv` (`.xls`, `.xlsm` and `.ods` also work). Every upload is kept in the upload history with its time and uploader, and the newest upload is the **active** list. The **Check-In** page shows only volunteers on the active list.
 
-| Field | Accepted headers |
-| --- | --- |
-| First name | First Name, First, Given Name, Preferred Name |
-| Last name | Last Name, Last, Surname, Family Name |
-| Full name, used instead of first + last | Name, Full Name, Volunteer Name. Accepts `Last, First` or `First Last`. |
-| Email | Email, Email Address, E-mail |
-| Phone | Phone, Phone Number, Mobile, Cell |
-| Role | Role, Position, Team, Assignment |
-| Notes | Notes, Comments |
+- **Header row:** the importer finds it automatically, so the report preamble and PII warning above it are skipped. It's the first row with a last-name column plus a first-name column, or a single "Name" column. Only the first sheet of a workbook is read.
+- **Columns read:** Preferred First Name (falls back to Legal First Name), Last Name, Personal Pronouns, Role or Roles Assigned, Shirt Size, Day, Email, Phone and Notes. Matching ignores case, spaces and punctuation, and common aliases work. Every other column is ignored and never stored. That includes dietary restrictions, accommodations, youth protection status, and so on.
+- **Repeated rows:** the export has one row per volunteer per scheduled day. Rows for the same person are merged into one volunteer with all of their days, and all of their roles if they differ by day. Rows count as the same person when they share an email, or share a name when there's no email.
+- **Notes:** notes are edited on the Check-In page and belong to the volunteer. A later upload of the same people keeps them. Volunteers are matched across uploads the same way rows are merged.
+- **Problems:** rows with no name are skipped, and unrecognized days are reported, but the person is still imported. Both are listed after the upload. An upload either fully succeeds or leaves the active list unchanged.
 
-Other columns are ignored. Re-importing updates existing volunteers instead of duplicating them. A row matches an existing volunteer by email, or by exact name when the row has no email. Rows without a name are skipped and listed in the import summary. An import either fully succeeds or makes no changes.
+## Day check-ins
+
+The Scheduled Days column on the Check-In page has a **W / TH / F / S** box for each event day. Days the volunteer isn't scheduled are greyed out. Scheduled days are red with an X until someone at the check-in table clicks them, and then they turn green with a check for that day. Clicking a green day undoes the check-in. Each check-in records who made it and when.
+
+## Hat reminders
+
+When a list is uploaded, volunteers whose role is Control System Advisor, Robot Inspector or FIRST Technical Advisor Assistant get "Ask if they need a CSA hat." (or RI / FTAA) added to the top of their notes. It's added once per volunteer, so deleting it after asking keeps it gone on later uploads. The roles are listed in [server/src/hats.rs](server/src/hats.rs).
+
+## Conflict of interest (COI) forms
+
+Volunteers whose role needs a COI form get a COI button in the last column of the Check-In table. It's red with an X until someone marks the form received, and then it turns green with a check. The status belongs to the volunteer and is kept across list uploads. The roles are listed in [server/src/coi.rs](server/src/coi.rs). A volunteer holding several roles needs a COI if any one of them is on the list. Matching ignores case and spacing but is otherwise exact, so "Queuer" doesn't count as "Lead Queuer".
 
 ## API
 
@@ -92,10 +98,12 @@ Other columns are ignored. Re-importing updates existing volunteers instead of d
 | POST | `/api/auth/login` | `{"username", "password"}`. Sets the session cookie. |
 | POST | `/api/auth/logout` | Ends the session |
 | GET | `/api/auth/me` | Signed-in user (401 if signed out) |
-| GET | `/api/volunteers?q=` | List volunteers, optionally searched by name, email or phone. Any signed-in user. |
-| POST | `/api/volunteers/{id}/check-in` | Check in (409 if already in). Any signed-in user. |
-| POST | `/api/volunteers/{id}/check-out` | Check out (409 if not in). Any signed-in user. |
-| POST | `/api/import` | Multipart upload, with the file in a field named `file`. Admin only. |
+| GET | `/api/volunteers` | The active list and its volunteers. Any signed-in user. |
+| PUT | `/api/volunteers/{id}/notes` | `{"notes"}`. Any signed-in user. |
+| PUT | `/api/volunteers/{id}/coi` | `{"confirmed": true/false}`. Marks the COI form received or needed. Only for COI roles. Any signed-in user. |
+| PUT | `/api/volunteers/{id}/days/{day}/check-in` | `{"checked_in": true/false}`. Checks the volunteer in for one scheduled day (`wed`, `thu`, ...) or undoes it. Any signed-in user. |
+| GET | `/api/volunteer-lists` | Upload history, newest first. Admin only. |
+| POST | `/api/volunteer-lists` | Multipart upload, with the file in a field named `file`. The upload becomes the active list. Admin only. |
 
 ## License
 

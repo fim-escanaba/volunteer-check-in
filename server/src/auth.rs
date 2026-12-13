@@ -47,7 +47,7 @@ pub struct CurrentUser {
 
 /// A signed-in user with the admin role.
 #[derive(Debug, Clone)]
-pub struct AdminUser(#[allow(dead_code)] pub CurrentUser);
+pub struct AdminUser(pub CurrentUser);
 
 pub fn router() -> Router<SqlitePool> {
     Router::new()

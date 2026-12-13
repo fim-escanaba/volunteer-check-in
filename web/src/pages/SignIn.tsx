@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CircleAlert } from 'lucide-react'
 import { api, type User } from '@/api'
+import { LogoBackground } from '@/components/LogoBackground'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -35,7 +36,8 @@ export function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-muted p-6">
+    <main className="relative isolate flex min-h-svh items-center justify-center bg-muted p-6">
+      <LogoBackground />
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <CardTitle className="text-xl">{appName()}</CardTitle>

@@ -1,25 +1,34 @@
-use axum::extract::{DefaultBodyLimit, Multipart, Path, Query, State};
-use axum::routing::{get, post};
+use axum::extract::{DefaultBodyLimit, Multipart, Path, State};
+use axum::routing::{get, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
 use crate::auth::{self, AdminUser, CurrentUser};
+use crate::coi;
 use crate::error::{AppError, AppResult};
-use crate::import::{self, RowError};
+use crate::hats;
+use crate::import::{self, RowError, Weekday};
 
 const MAX_UPLOAD_BYTES: usize = 20 * 1024 * 1024;
+const MAX_NOTE_CHARS: usize = 2000;
 
 pub fn router() -> Router<SqlitePool> {
     Router::new()
         .route("/health", get(health))
         .nest("/auth", auth::router())
         .route("/volunteers", get(list_volunteers))
-        .route("/volunteers/{id}/check-in", post(check_in))
-        .route("/volunteers/{id}/check-out", post(check_out))
+        .route("/volunteers/{id}/notes", put(update_notes))
+        .route("/volunteers/{id}/coi", put(update_coi))
         .route(
-            "/import",
-            post(import_file).layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES)),
+            "/volunteers/{id}/days/{day}/check-in",
+            put(set_day_check_in),
+        )
+        .route(
+            "/volunteer-lists",
+            get(list_volunteer_lists)
+                .post(upload_volunteer_list)
+                .layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES)),
         )
 }
 
@@ -27,111 +36,293 @@ async fn health() -> Json<serde_json::Value> {
     Json(serde_json::json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") }))
 }
 
-#[derive(Debug, Serialize, sqlx::FromRow)]
+// ---------------------------------------------------------------------------
+// Volunteers on the active list
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Serialize)]
 pub struct Volunteer {
     pub id: i64,
     pub first_name: String,
     pub last_name: String,
-    pub email: Option<String>,
-    pub phone: Option<String>,
+    pub pronouns: Option<String>,
     pub role: Option<String>,
+    pub shirt_size: Option<String>,
     pub notes: Option<String>,
-    /// Set when the volunteer is currently checked in.
-    pub checked_in_at: Option<String>,
+    /// Day codes, e.g. ["thu", "sat"].
+    pub scheduled_days: Vec<String>,
+    /// Day codes the volunteer has been checked in for.
+    pub checked_in_days: Vec<String>,
+    /// One of the volunteer's roles requires a conflict of interest form.
+    pub needs_coi: bool,
+    /// The COI form has been marked as received.
+    pub coi_confirmed: bool,
 }
 
-#[derive(Debug, Deserialize)]
-struct ListParams {
-    q: Option<String>,
+#[derive(sqlx::FromRow)]
+struct VolunteerRow {
+    id: i64,
+    first_name: String,
+    last_name: String,
+    pronouns: Option<String>,
+    role: Option<String>,
+    shirt_size: Option<String>,
+    notes: Option<String>,
+    scheduled_days: String,
+    checked_in_days: Option<String>,
+    coi_confirmed_at: Option<String>,
+}
+
+impl From<VolunteerRow> for Volunteer {
+    fn from(r: VolunteerRow) -> Self {
+        Volunteer {
+            needs_coi: coi::needs_coi(r.role.as_deref()),
+            coi_confirmed: r.coi_confirmed_at.is_some(),
+            id: r.id,
+            first_name: r.first_name,
+            last_name: r.last_name,
+            pronouns: r.pronouns,
+            role: r.role,
+            shirt_size: r.shirt_size,
+            notes: r.notes,
+            scheduled_days: split_codes(&r.scheduled_days),
+            checked_in_days: split_codes(r.checked_in_days.as_deref().unwrap_or("")),
+        }
+    }
+}
+
+/// "thu,sat" -> ["thu", "sat"]
+fn split_codes(codes: &str) -> Vec<String> {
+    codes
+        .split(',')
+        .filter(|d| !d.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 macro_rules! select_volunteer {
     () => {
-        "SELECT v.id, v.first_name, v.last_name, v.email, v.phone, v.role, v.notes,
-           c.checked_in_at
-    FROM volunteers v
-    LEFT JOIN check_ins c ON c.volunteer_id = v.id AND c.checked_out_at IS NULL "
+        "SELECT v.id, v.first_name, v.last_name, v.pronouns, v.role, v.shirt_size, v.notes,
+                v.scheduled_days, v.coi_confirmed_at,
+                (SELECT GROUP_CONCAT(d.day) FROM day_check_ins d WHERE d.volunteer_id = v.id)
+                    AS checked_in_days
+         FROM volunteers v "
     };
+}
+
+macro_rules! active_list_id {
+    () => {
+        "(SELECT MAX(id) FROM volunteer_lists)"
+    };
+}
+
+macro_rules! select_list {
+    () => {
+        concat!(
+            "SELECT id, filename, uploaded_at, uploaded_by, volunteer_count, issue_count,
+                    id = ",
+            active_list_id!(),
+            " AS active
+             FROM volunteer_lists "
+        )
+    };
+}
+
+#[derive(Debug, Serialize)]
+struct ActiveVolunteers {
+    /// The active list, or null if no list has been uploaded yet.
+    list: Option<VolunteerList>,
+    volunteers: Vec<Volunteer>,
 }
 
 async fn list_volunteers(
     _user: CurrentUser,
     State(pool): State<SqlitePool>,
-    Query(params): Query<ListParams>,
-) -> AppResult<Json<Vec<Volunteer>>> {
-    let q = params.q.unwrap_or_default();
-    let pattern = format!("%{}%", q.trim());
-    const SQL: &str = concat!(
+) -> AppResult<Json<ActiveVolunteers>> {
+    let list = sqlx::query_as::<_, VolunteerList>(concat!(
+        select_list!(),
+        "WHERE id = ",
+        active_list_id!()
+    ))
+    .fetch_optional(&pool)
+    .await?;
+    let volunteers = sqlx::query_as::<_, VolunteerRow>(concat!(
         select_volunteer!(),
-        "WHERE ?1 = '%%'
-            OR v.first_name LIKE ?1 OR v.last_name LIKE ?1
-            OR (v.first_name || ' ' || v.last_name) LIKE ?1
-            OR v.email LIKE ?1 OR v.phone LIKE ?1
-         ORDER BY v.last_name COLLATE NOCASE, v.first_name COLLATE NOCASE"
-    );
-    let rows = sqlx::query_as::<_, Volunteer>(SQL)
-        .bind(pattern)
-        .fetch_all(&pool)
-        .await?;
-    Ok(Json(rows))
+        "WHERE v.list_id = ",
+        active_list_id!(),
+        " ORDER BY v.last_name COLLATE NOCASE, v.first_name COLLATE NOCASE"
+    ))
+    .fetch_all(&pool)
+    .await?;
+    Ok(Json(ActiveVolunteers {
+        list,
+        volunteers: volunteers.into_iter().map(Volunteer::from).collect(),
+    }))
 }
 
 async fn fetch_volunteer(pool: &SqlitePool, id: i64) -> AppResult<Volunteer> {
-    sqlx::query_as::<_, Volunteer>(concat!(select_volunteer!(), "WHERE v.id = ?1"))
+    sqlx::query_as::<_, VolunteerRow>(concat!(select_volunteer!(), "WHERE v.id = ?1"))
         .bind(id)
         .fetch_optional(pool)
         .await?
+        .map(Volunteer::from)
         .ok_or(AppError::NotFound)
 }
 
-async fn check_in(
-    _user: CurrentUser,
-    State(pool): State<SqlitePool>,
-    Path(id): Path<i64>,
-) -> AppResult<Json<Volunteer>> {
-    let volunteer = fetch_volunteer(&pool, id).await?;
-    if volunteer.checked_in_at.is_some() {
-        return Err(AppError::Conflict("volunteer is already checked in".into()));
-    }
-    sqlx::query("INSERT INTO check_ins (volunteer_id) VALUES (?1)")
-        .bind(id)
-        .execute(&pool)
-        .await?;
-    Ok(Json(fetch_volunteer(&pool, id).await?))
+#[derive(Debug, Deserialize)]
+struct NotesRequest {
+    notes: String,
 }
 
-async fn check_out(
+async fn update_notes(
     _user: CurrentUser,
     State(pool): State<SqlitePool>,
     Path(id): Path<i64>,
+    Json(req): Json<NotesRequest>,
 ) -> AppResult<Json<Volunteer>> {
+    let notes = req.notes.trim();
+    if notes.chars().count() > MAX_NOTE_CHARS {
+        return Err(AppError::BadRequest(format!(
+            "notes can be at most {MAX_NOTE_CHARS} characters"
+        )));
+    }
     let result = sqlx::query(
-        "UPDATE check_ins SET checked_out_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-         WHERE volunteer_id = ?1 AND checked_out_at IS NULL",
+        "UPDATE volunteers
+         SET notes = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+         WHERE id = ?1",
     )
     .bind(id)
+    .bind((!notes.is_empty()).then_some(notes))
     .execute(&pool)
     .await?;
     if result.rows_affected() == 0 {
-        // Distinguish "no such volunteer" from "not checked in".
-        fetch_volunteer(&pool, id).await?;
-        return Err(AppError::Conflict("volunteer is not checked in".into()));
+        return Err(AppError::NotFound);
     }
     Ok(Json(fetch_volunteer(&pool, id).await?))
 }
 
-#[derive(Debug, Serialize)]
-struct ImportSummary {
-    created: usize,
-    updated: usize,
-    errors: Vec<RowError>,
+#[derive(Debug, Deserialize)]
+struct CoiRequest {
+    confirmed: bool,
 }
 
-async fn import_file(
+async fn update_coi(
+    user: CurrentUser,
+    State(pool): State<SqlitePool>,
+    Path(id): Path<i64>,
+    Json(req): Json<CoiRequest>,
+) -> AppResult<Json<Volunteer>> {
+    let volunteer = fetch_volunteer(&pool, id).await?;
+    if !volunteer.needs_coi {
+        return Err(AppError::BadRequest(
+            "this volunteer's role does not need a COI form".into(),
+        ));
+    }
+    sqlx::query(
+        "UPDATE volunteers
+         SET coi_confirmed_at = CASE WHEN ?2 THEN strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END,
+             coi_confirmed_by = CASE WHEN ?2 THEN ?3 END,
+             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+         WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(req.confirmed)
+    .bind(&user.username)
+    .execute(&pool)
+    .await?;
+    tracing::info!(volunteer_id = id, confirmed = req.confirmed, by = %user.username, "COI updated");
+    Ok(Json(fetch_volunteer(&pool, id).await?))
+}
+
+#[derive(Debug, Deserialize)]
+struct DayCheckInRequest {
+    checked_in: bool,
+}
+
+/// Checks a volunteer in for one scheduled day, or undoes it.
+async fn set_day_check_in(
+    user: CurrentUser,
+    State(pool): State<SqlitePool>,
+    Path((id, day)): Path<(i64, String)>,
+    Json(req): Json<DayCheckInRequest>,
+) -> AppResult<Json<Volunteer>> {
+    let day = Weekday::parse(&day)
+        .filter(|d| d.code() == day)
+        .ok_or_else(|| AppError::BadRequest(format!("unknown day '{day}'")))?;
+    let volunteer = fetch_volunteer(&pool, id).await?;
+    if req.checked_in {
+        if !volunteer.scheduled_days.iter().any(|d| d == day.code()) {
+            return Err(AppError::BadRequest(
+                "this volunteer is not scheduled that day".into(),
+            ));
+        }
+        sqlx::query(
+            "INSERT INTO day_check_ins (volunteer_id, day, checked_in_by) VALUES (?1, ?2, ?3)
+             ON CONFLICT (volunteer_id, day) DO NOTHING",
+        )
+        .bind(id)
+        .bind(day.code())
+        .bind(&user.username)
+        .execute(&pool)
+        .await?;
+    } else {
+        sqlx::query("DELETE FROM day_check_ins WHERE volunteer_id = ?1 AND day = ?2")
+            .bind(id)
+            .bind(day.code())
+            .execute(&pool)
+            .await?;
+    }
+    tracing::info!(
+        volunteer_id = id,
+        day = day.code(),
+        checked_in = req.checked_in,
+        by = %user.username,
+        "day check-in updated"
+    );
+    Ok(Json(fetch_volunteer(&pool, id).await?))
+}
+
+// ---------------------------------------------------------------------------
+// Volunteer lists (admin)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, sqlx::FromRow)]
+pub struct VolunteerList {
+    id: i64,
+    filename: String,
+    uploaded_at: String,
+    uploaded_by: String,
+    volunteer_count: i64,
+    issue_count: i64,
+    active: bool,
+}
+
+async fn list_volunteer_lists(
     _admin: AdminUser,
     State(pool): State<SqlitePool>,
+) -> AppResult<Json<Vec<VolunteerList>>> {
+    let lists = sqlx::query_as::<_, VolunteerList>(concat!(select_list!(), "ORDER BY id DESC"))
+        .fetch_all(&pool)
+        .await?;
+    Ok(Json(lists))
+}
+
+#[derive(Debug, Serialize)]
+struct UploadSummary {
+    list: VolunteerList,
+    /// Volunteers new to the system.
+    created: usize,
+    /// Volunteers matched to someone from an earlier list (notes are kept).
+    updated: usize,
+    /// Rows skipped, or imported with a warning.
+    issues: Vec<RowError>,
+}
+
+async fn upload_volunteer_list(
+    AdminUser(admin): AdminUser,
+    State(pool): State<SqlitePool>,
     mut multipart: Multipart,
-) -> AppResult<Json<ImportSummary>> {
+) -> AppResult<Json<UploadSummary>> {
     let mut upload = None;
     while let Some(field) = multipart
         .next_field()
@@ -139,7 +330,7 @@ async fn import_file(
         .map_err(|e| AppError::BadRequest(e.to_string()))?
     {
         if field.name() == Some("file") {
-            let filename = field.file_name().unwrap_or_default().to_owned();
+            let filename = field.file_name().unwrap_or("upload").to_owned();
             let bytes = field
                 .bytes()
                 .await
@@ -151,21 +342,33 @@ async fn import_file(
     let (filename, bytes) =
         upload.ok_or_else(|| AppError::BadRequest("no 'file' field in upload".into()))?;
 
-    let parsed = tokio::task::spawn_blocking(move || import::parse(&filename, &bytes))
+    let parse_name = filename.clone();
+    let parsed = tokio::task::spawn_blocking(move || import::parse(&parse_name, &bytes))
         .await
         .map_err(anyhow::Error::from)?
         .map_err(|e| AppError::BadRequest(e.to_string()))?;
+    if parsed.volunteers.is_empty() {
+        return Err(AppError::BadRequest(
+            "no volunteers found in the file; the active list was not changed".into(),
+        ));
+    }
 
-    let mut summary = ImportSummary {
-        created: 0,
-        updated: 0,
-        errors: parsed.errors,
-    };
-
-    // All-or-nothing: a failure part way through leaves the database untouched.
+    // All-or-nothing: a failure part way through leaves the active list untouched.
     let mut tx = pool.begin().await?;
-    for row in parsed.rows {
-        let existing: Option<i64> = match &row.email {
+    let list_id: i64 = sqlx::query_scalar(
+        "INSERT INTO volunteer_lists (filename, uploaded_by, volunteer_count, issue_count)
+         VALUES (?1, ?2, ?3, ?4) RETURNING id",
+    )
+    .bind(&filename)
+    .bind(&admin.username)
+    .bind(parsed.volunteers.len() as i64)
+    .bind(parsed.errors.len() as i64)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let (mut created, mut updated) = (0, 0);
+    for v in &parsed.volunteers {
+        let existing: Option<i64> = match &v.email {
             Some(email) => {
                 sqlx::query_scalar("SELECT id FROM volunteers WHERE email = ?1")
                     .bind(email)
@@ -177,59 +380,101 @@ async fn import_file(
             None => {
                 sqlx::query_scalar(
                     "SELECT id FROM volunteers
-                 WHERE email IS NULL
-                   AND first_name = ?1 COLLATE NOCASE AND last_name = ?2 COLLATE NOCASE
-                 LIMIT 1",
+                     WHERE email IS NULL
+                       AND first_name = ?1 COLLATE NOCASE AND last_name = ?2 COLLATE NOCASE
+                     ORDER BY id DESC LIMIT 1",
                 )
-                .bind(&row.first_name)
-                .bind(&row.last_name)
+                .bind(&v.first_name)
+                .bind(&v.last_name)
                 .fetch_optional(&mut *tx)
                 .await?
             }
         };
-        match existing {
+        let id = match existing {
             Some(id) => {
+                // The new list is authoritative for everything it contains.
+                // Notes are edited in the app, so a file only fills in a blank note.
                 sqlx::query(
                     "UPDATE volunteers
-                     SET first_name = ?2, last_name = ?3, phone = COALESCE(?4, phone),
-                         role = COALESCE(?5, role), notes = COALESCE(?6, notes),
-                         updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                     SET first_name = ?2, last_name = ?3, phone = ?4, pronouns = ?5, role = ?6,
+                         shirt_size = ?7, notes = COALESCE(notes, ?8), scheduled_days = ?9,
+                         list_id = ?10, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
                      WHERE id = ?1",
                 )
                 .bind(id)
-                .bind(&row.first_name)
-                .bind(&row.last_name)
-                .bind(&row.phone)
-                .bind(&row.role)
-                .bind(&row.notes)
+                .bind(&v.first_name)
+                .bind(&v.last_name)
+                .bind(&v.phone)
+                .bind(&v.pronouns)
+                .bind(&v.role)
+                .bind(&v.shirt_size)
+                .bind(&v.notes)
+                .bind(v.days_csv())
+                .bind(list_id)
                 .execute(&mut *tx)
                 .await?;
-                summary.updated += 1;
+                updated += 1;
+                id
             }
             None => {
-                sqlx::query(
-                    "INSERT INTO volunteers (first_name, last_name, email, phone, role, notes)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                let id: i64 = sqlx::query_scalar(
+                    "INSERT INTO volunteers (first_name, last_name, email, phone, pronouns, role,
+                                             shirt_size, notes, scheduled_days, list_id)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                     RETURNING id",
                 )
-                .bind(&row.first_name)
-                .bind(&row.last_name)
-                .bind(&row.email)
-                .bind(&row.phone)
-                .bind(&row.role)
-                .bind(&row.notes)
-                .execute(&mut *tx)
+                .bind(&v.first_name)
+                .bind(&v.last_name)
+                .bind(&v.email)
+                .bind(&v.phone)
+                .bind(&v.pronouns)
+                .bind(&v.role)
+                .bind(&v.shirt_size)
+                .bind(&v.notes)
+                .bind(v.days_csv())
+                .bind(list_id)
+                .fetch_one(&mut *tx)
                 .await?;
-                summary.created += 1;
+                created += 1;
+                id
             }
+        };
+
+        // Hat reminder, added to the top of the notes once per volunteer.
+        if let Some(hat_note) = hats::hat_note(v.role.as_deref()) {
+            sqlx::query(
+                "UPDATE volunteers
+                 SET notes = CASE WHEN notes IS NULL OR notes = '' THEN ?2
+                                  ELSE ?2 || char(10) || notes END,
+                     hat_note_added = 1
+                 WHERE id = ?1 AND hat_note_added = 0",
+            )
+            .bind(id)
+            .bind(hat_note)
+            .execute(&mut *tx)
+            .await?;
         }
     }
+
+    let list = sqlx::query_as::<_, VolunteerList>(concat!(select_list!(), "WHERE id = ?1"))
+        .bind(list_id)
+        .fetch_one(&mut *tx)
+        .await?;
     tx.commit().await?;
 
     tracing::info!(
-        created = summary.created,
-        updated = summary.updated,
-        errors = summary.errors.len(),
-        "import finished"
+        list_id,
+        filename = %filename,
+        uploaded_by = %admin.username,
+        created,
+        updated,
+        issues = parsed.errors.len(),
+        "volunteer list uploaded"
     );
-    Ok(Json(summary))
+    Ok(Json(UploadSummary {
+        list,
+        created,
+        updated,
+        issues: parsed.errors,
+    }))
 }

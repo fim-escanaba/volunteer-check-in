@@ -6,22 +6,49 @@ export interface User {
   role: Role
 }
 
+/** Lowercase three-letter day code. */
+export type DayCode = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
+
 export interface Volunteer {
   id: number
   first_name: string
   last_name: string
-  email: string | null
-  phone: string | null
+  pronouns: string | null
   role: string | null
+  shirt_size: string | null
   notes: string | null
-  /** ISO timestamp when currently checked in, otherwise null. */
-  checked_in_at: string | null
+  scheduled_days: DayCode[]
+  /** Days the volunteer has been checked in for. */
+  checked_in_days: DayCode[]
+  /** One of the volunteer's roles requires a conflict of interest form. */
+  needs_coi: boolean
+  /** The COI form has been marked as received. */
+  coi_confirmed: boolean
 }
 
-export interface ImportSummary {
+export interface VolunteerList {
+  id: number
+  filename: string
+  /** ISO timestamp (UTC). */
+  uploaded_at: string
+  uploaded_by: string
+  volunteer_count: number
+  /** Rows skipped, or imported with a warning. */
+  issue_count: number
+  active: boolean
+}
+
+export interface RowIssue {
+  /** Row number as shown in the spreadsheet. */
+  row: number
+  message: string
+}
+
+export interface UploadSummary {
+  list: VolunteerList
   created: number
   updated: number
-  errors: { row: number; message: string }[]
+  issues: RowIssue[]
 }
 
 export class ApiError extends Error {
@@ -43,9 +70,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (text ? JSON.parse(text) : undefined) as T
 }
 
-function postJson<T>(path: string, body: unknown): Promise<T> {
+function sendJson<T>(method: string, path: string, body: unknown): Promise<T> {
   return request<T>(path, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
@@ -53,7 +80,7 @@ function postJson<T>(path: string, body: unknown): Promise<T> {
 
 export const api = {
   login: (username: string, password: string) =>
-    postJson<User>('/auth/login', { username, password }),
+    sendJson<User>('POST', '/auth/login', { username, password }),
 
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
 
@@ -67,18 +94,29 @@ export const api = {
     }
   },
 
-  listVolunteers: (q = '') =>
-    request<Volunteer[]>(`/volunteers?q=${encodeURIComponent(q)}`),
+  /** Volunteers on the active list, and the list itself (null if none uploaded yet). */
+  volunteers: () =>
+    request<{ list: VolunteerList | null; volunteers: Volunteer[] }>('/volunteers'),
 
-  checkIn: (id: number) =>
-    request<Volunteer>(`/volunteers/${id}/check-in`, { method: 'POST' }),
+  updateNotes: (id: number, notes: string) =>
+    sendJson<Volunteer>('PUT', `/volunteers/${id}/notes`, { notes }),
 
-  checkOut: (id: number) =>
-    request<Volunteer>(`/volunteers/${id}/check-out`, { method: 'POST' }),
+  setCoi: (id: number, confirmed: boolean) =>
+    sendJson<Volunteer>('PUT', `/volunteers/${id}/coi`, { confirmed }),
 
-  importFile: (file: File) => {
+  /** Check a volunteer in for one of their scheduled days, or undo it. */
+  setDayCheckIn: (id: number, day: DayCode, checkedIn: boolean) =>
+    sendJson<Volunteer>('PUT', `/volunteers/${id}/days/${day}/check-in`, {
+      checked_in: checkedIn,
+    }),
+
+  /** Upload history, newest first. Admin only. */
+  volunteerLists: () => request<VolunteerList[]>('/volunteer-lists'),
+
+  /** Upload a CSV/XLSX volunteer list; it becomes the active list. Admin only. */
+  uploadVolunteerList: (file: File) => {
     const body = new FormData()
     body.append('file', file)
-    return request<ImportSummary>('/import', { method: 'POST', body })
+    return request<UploadSummary>('/volunteer-lists', { method: 'POST', body })
   },
 }

@@ -1,6 +1,7 @@
 import { LogOut, UserRound } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import type { User } from '@/api'
+import { LogoBackground } from '@/components/LogoBackground'
 import {
   Sidebar,
   SidebarContent,
@@ -66,13 +67,14 @@ export function AppShell({ user, onSignOut }: { user: User; onSignOut: () => voi
         </SidebarFooter>
       </Sidebar>
 
-      <SidebarInset className="bg-muted">
+      <SidebarInset className="min-w-0 bg-muted">
         <header className="flex h-14 items-center gap-2 border-b bg-card px-4">
           <SidebarTrigger />
           <div aria-hidden className="mx-1 h-5 w-px bg-border" />
           <h1 className="text-base font-medium">{current?.label}</h1>
         </header>
-        <div className="flex-1 p-6">
+        <div className="relative isolate flex-1 p-6">
+          <LogoBackground />
           <Outlet />
         </div>
       </SidebarInset>

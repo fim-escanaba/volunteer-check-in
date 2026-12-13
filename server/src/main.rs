@@ -1,8 +1,10 @@
 mod api;
 mod auth;
+mod coi;
 mod config;
 mod db;
 mod error;
+mod hats;
 mod import;
 mod server;
 #[cfg(windows)]
