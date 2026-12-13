@@ -6,6 +6,7 @@ mod db;
 mod error;
 mod hats;
 mod import;
+mod notes;
 mod server;
 #[cfg(windows)]
 mod service;

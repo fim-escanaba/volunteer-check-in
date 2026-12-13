@@ -5,6 +5,7 @@ import { AppShell } from '@/components/AppShell'
 import { appName } from '@/lib/event'
 import { homePath, navFor } from '@/lib/nav'
 import { CheckIn } from '@/pages/CheckIn'
+import { Notes } from '@/pages/Notes'
 import { Settings } from '@/pages/Settings'
 import { SignIn } from '@/pages/SignIn'
 
@@ -16,6 +17,7 @@ type AuthState =
 const PAGES: Record<string, React.ComponentType> = {
   '/check-in': CheckIn,
   '/settings': Settings,
+  '/notes': Notes,
 }
 
 export default function App() {

@@ -86,6 +86,10 @@ The Scheduled Days column on the Check-In page has a **W / TH / F / S** box for 
 
 When a list is uploaded, volunteers whose role is Control System Advisor, Robot Inspector or FIRST Technical Advisor Assistant get "Ask if they need a CSA hat." (or RI / FTAA) added to the top of their notes. It's added once per volunteer, so deleting it after asking keeps it gone on later uploads. The roles are listed in [server/src/hats.rs](server/src/hats.rs).
 
+## Notes page
+
+The **Notes** tab is available to both accounts. It's a shared log for the event: write in the blank area and add the note, and each note is stamped automatically with the date, time and account that wrote it. Notes are listed newest first and can be deleted.
+
 ## Conflict of interest (COI) forms
 
 Volunteers whose role needs a COI form get a COI button in the last column of the Check-In table. It's red with an X until someone marks the form received, and then it turns green with a check. The status belongs to the volunteer and is kept across list uploads. The roles are listed in [server/src/coi.rs](server/src/coi.rs). A volunteer holding several roles needs a COI if any one of them is on the list. Matching ignores case and spacing but is otherwise exact, so "Queuer" doesn't count as "Lead Queuer".
@@ -102,6 +106,9 @@ Volunteers whose role needs a COI form get a COI button in the last column of th
 | PUT | `/api/volunteers/{id}/notes` | `{"notes"}`. Any signed-in user. |
 | PUT | `/api/volunteers/{id}/coi` | `{"confirmed": true/false}`. Marks the COI form received or needed. Only for COI roles. Any signed-in user. |
 | PUT | `/api/volunteers/{id}/days/{day}/check-in` | `{"checked_in": true/false}`. Checks the volunteer in for one scheduled day (`wed`, `thu`, ...) or undoes it. Any signed-in user. |
+| GET | `/api/notes` | Notes page entries, newest first. Any signed-in user. |
+| POST | `/api/notes` | `{"body"}`. Adds a note stamped with the current time and user. Any signed-in user. |
+| DELETE | `/api/notes/{id}` | Deletes a note. Any signed-in user. |
 | GET | `/api/volunteer-lists` | Upload history, newest first. Admin only. |
 | POST | `/api/volunteer-lists` | Multipart upload, with the file in a field named `file`. The upload becomes the active list. Admin only. |
 

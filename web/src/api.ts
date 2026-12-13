@@ -51,6 +51,14 @@ export interface UploadSummary {
   issues: RowIssue[]
 }
 
+export interface EventNote {
+  id: number
+  body: string
+  /** ISO timestamp (UTC). */
+  created_at: string
+  created_by: string
+}
+
 export class ApiError extends Error {
   readonly status: number
 
@@ -109,6 +117,13 @@ export const api = {
     sendJson<Volunteer>('PUT', `/volunteers/${id}/days/${day}/check-in`, {
       checked_in: checkedIn,
     }),
+
+  /** Shared event notes, newest first. */
+  notes: () => request<EventNote[]>('/notes'),
+
+  addNote: (body: string) => sendJson<EventNote>('POST', '/notes', { body }),
+
+  deleteNote: (id: number) => request<void>(`/notes/${id}`, { method: 'DELETE' }),
 
   /** Upload history, newest first. Admin only. */
   volunteerLists: () => request<VolunteerList[]>('/volunteer-lists'),
