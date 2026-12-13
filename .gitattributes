@@ -1,0 +1,3 @@
+# sqlx checksums migration files and refuses to start if an applied migration
+# changes, so their line endings must not depend on the checkout's settings.
+server/migrations/*.sql text eol=lf
