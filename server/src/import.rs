@@ -227,7 +227,9 @@ mod tests {
         let mut workbook = rust_xlsxwriter::Workbook::new();
         let sheet = workbook.add_worksheet();
         sheet.write_row(0, 0, ["Name", "E-mail", "Mobile"]).unwrap();
-        sheet.write_row(1, 0, ["Hopper, Grace", "Grace@Example.com"]).unwrap();
+        sheet
+            .write_row(1, 0, ["Hopper, Grace", "Grace@Example.com"])
+            .unwrap();
         sheet.write_number(1, 2, 5550199.0).unwrap();
         sheet.write_string(2, 0, "Alan Turing").unwrap();
         let bytes = workbook.save_to_buffer().unwrap();

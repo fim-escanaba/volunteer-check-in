@@ -10,7 +10,7 @@ Everything runs on one Windows machine. The installer sets up a background Windo
 | --- | --- |
 | `server/` | Rust backend (axum + SQLite via sqlx). Serves the JSON API under `/api` and the built frontend. |
 | `server/migrations/` | Database schema, applied automatically at startup. |
-| `web/` | React + TypeScript frontend (Vite). |
+| `web/` | React + TypeScript frontend (Vite, Tailwind CSS, shadcn/ui). Add components with `npx shadcn@latest add <name>` in `web/`. |
 | `installer/setup.iss` | Inno Setup script for the Windows installer. |
 | `scripts/build.ps1` | Builds everything and produces the installer in `dist/`. |
 
@@ -57,6 +57,17 @@ The server reads these environment variables:
 | `VCI_BIND` | `127.0.0.1` | Bind address. Use `0.0.0.0` to let other devices on the network (for example tablets at a check-in table) reach the app. |
 | `VCI_DATA_DIR` | `%ProgramData%\VolunteerCheckIn` (release), `.\data` (debug) | Location of the SQLite database and `server.log`. |
 
+## Accounts
+
+On first start, when no users exist, the server creates two accounts:
+
+| Username | Password | Role |
+| --- | --- | --- |
+| `volunteer` | `volunteer` | Check-in screen, for volunteers running the check-in table |
+| `admin` | `Admin123!` | Settings: importing the event roster |
+
+Usernames are not case-sensitive and passwords are. Passwords are stored as Argon2id hashes. Signing in sets an HttpOnly session cookie that lasts 7 days.
+
 ## Roster import
 
 Upload a `.csv`, `.xlsx`, `.xls`, `.xlsm` or `.ods` file. Only the first sheet of a workbook is read. The first non-empty row must be a header row. Column names ignore case, spaces and punctuation:
@@ -77,11 +88,14 @@ Other columns are ignored. Re-importing updates existing volunteers instead of d
 
 | Method | Path | |
 | --- | --- | --- |
-| GET | `/api/health` | Status and version |
-| GET | `/api/volunteers?q=` | List volunteers, optionally searched by name, email or phone |
-| POST | `/api/volunteers/{id}/check-in` | Check in (409 if already in) |
-| POST | `/api/volunteers/{id}/check-out` | Check out (409 if not in) |
-| POST | `/api/import` | Multipart upload, with the file in a field named `file` |
+| GET | `/api/health` | Status and version (no sign-in needed) |
+| POST | `/api/auth/login` | `{"username", "password"}`. Sets the session cookie. |
+| POST | `/api/auth/logout` | Ends the session |
+| GET | `/api/auth/me` | Signed-in user (401 if signed out) |
+| GET | `/api/volunteers?q=` | List volunteers, optionally searched by name, email or phone. Any signed-in user. |
+| POST | `/api/volunteers/{id}/check-in` | Check in (409 if already in). Any signed-in user. |
+| POST | `/api/volunteers/{id}/check-out` | Check out (409 if not in). Any signed-in user. |
+| POST | `/api/import` | Multipart upload, with the file in a field named `file`. Admin only. |
 
 ## License
 

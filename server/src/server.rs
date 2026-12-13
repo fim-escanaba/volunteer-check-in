@@ -4,12 +4,16 @@ use axum::Router;
 use tower_http::trace::TraceLayer;
 
 use crate::config::Config;
-use crate::{api, db, web};
+use crate::{api, auth, db, web};
 
 /// Opens the database, runs migrations and serves HTTP until `shutdown` resolves.
-pub async fn run(config: Config, shutdown: impl Future<Output = ()> + Send + 'static) -> anyhow::Result<()> {
+pub async fn run(
+    config: Config,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+) -> anyhow::Result<()> {
     std::fs::create_dir_all(&config.data_dir)?;
     let pool = db::connect(&config.database_path()).await?;
+    auth::seed_default_users(&pool).await?;
 
     let app = Router::new()
         .nest("/api", api::router())

@@ -4,6 +4,7 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
+use crate::auth::{self, AdminUser, CurrentUser};
 use crate::error::{AppError, AppResult};
 use crate::import::{self, RowError};
 
@@ -12,6 +13,7 @@ const MAX_UPLOAD_BYTES: usize = 20 * 1024 * 1024;
 pub fn router() -> Router<SqlitePool> {
     Router::new()
         .route("/health", get(health))
+        .nest("/auth", auth::router())
         .route("/volunteers", get(list_volunteers))
         .route("/volunteers/{id}/check-in", post(check_in))
         .route("/volunteers/{id}/check-out", post(check_out))
@@ -53,6 +55,7 @@ macro_rules! select_volunteer {
 }
 
 async fn list_volunteers(
+    _user: CurrentUser,
     State(pool): State<SqlitePool>,
     Query(params): Query<ListParams>,
 ) -> AppResult<Json<Vec<Volunteer>>> {
@@ -81,7 +84,11 @@ async fn fetch_volunteer(pool: &SqlitePool, id: i64) -> AppResult<Volunteer> {
         .ok_or(AppError::NotFound)
 }
 
-async fn check_in(State(pool): State<SqlitePool>, Path(id): Path<i64>) -> AppResult<Json<Volunteer>> {
+async fn check_in(
+    _user: CurrentUser,
+    State(pool): State<SqlitePool>,
+    Path(id): Path<i64>,
+) -> AppResult<Json<Volunteer>> {
     let volunteer = fetch_volunteer(&pool, id).await?;
     if volunteer.checked_in_at.is_some() {
         return Err(AppError::Conflict("volunteer is already checked in".into()));
@@ -93,7 +100,11 @@ async fn check_in(State(pool): State<SqlitePool>, Path(id): Path<i64>) -> AppRes
     Ok(Json(fetch_volunteer(&pool, id).await?))
 }
 
-async fn check_out(State(pool): State<SqlitePool>, Path(id): Path<i64>) -> AppResult<Json<Volunteer>> {
+async fn check_out(
+    _user: CurrentUser,
+    State(pool): State<SqlitePool>,
+    Path(id): Path<i64>,
+) -> AppResult<Json<Volunteer>> {
     let result = sqlx::query(
         "UPDATE check_ins SET checked_out_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
          WHERE volunteer_id = ?1 AND checked_out_at IS NULL",
@@ -117,6 +128,7 @@ struct ImportSummary {
 }
 
 async fn import_file(
+    _admin: AdminUser,
     State(pool): State<SqlitePool>,
     mut multipart: Multipart,
 ) -> AppResult<Json<ImportSummary>> {
@@ -154,22 +166,26 @@ async fn import_file(
     let mut tx = pool.begin().await?;
     for row in parsed.rows {
         let existing: Option<i64> = match &row.email {
-            Some(email) => sqlx::query_scalar("SELECT id FROM volunteers WHERE email = ?1")
-                .bind(email)
-                .fetch_optional(&mut *tx)
-                .await?,
+            Some(email) => {
+                sqlx::query_scalar("SELECT id FROM volunteers WHERE email = ?1")
+                    .bind(email)
+                    .fetch_optional(&mut *tx)
+                    .await?
+            }
             // Without an email, fall back to an exact (case-insensitive) name
             // match among volunteers who also have no email.
-            None => sqlx::query_scalar(
-                "SELECT id FROM volunteers
+            None => {
+                sqlx::query_scalar(
+                    "SELECT id FROM volunteers
                  WHERE email IS NULL
                    AND first_name = ?1 COLLATE NOCASE AND last_name = ?2 COLLATE NOCASE
                  LIMIT 1",
-            )
-            .bind(&row.first_name)
-            .bind(&row.last_name)
-            .fetch_optional(&mut *tx)
-            .await?,
+                )
+                .bind(&row.first_name)
+                .bind(&row.last_name)
+                .fetch_optional(&mut *tx)
+                .await?
+            }
         };
         match existing {
             Some(id) => {
