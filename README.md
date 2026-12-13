@@ -88,7 +88,7 @@ When a list is uploaded, volunteers whose role is Control System Advisor, Robot 
 
 ## Notes page
 
-The **Notes** tab is available to both accounts. It's a shared log for the event: write in the blank area and add the note, and each note is stamped automatically with the date, time and account that wrote it. Notes are listed newest first and can be deleted.
+The **Notes** tab is available to both accounts. It's a shared log for the event: write in the blank area and add the note, and each note is stamped automatically with the date, time and account that wrote it. An optional **Name** field above the writing area records who wrote the note, since several people share each account; the browser remembers the last name entered. Notes are listed newest first and can be deleted.
 
 ## Conflict of interest (COI) forms
 
@@ -107,7 +107,7 @@ Volunteers whose role needs a COI form get a COI button in the last column of th
 | PUT | `/api/volunteers/{id}/coi` | `{"confirmed": true/false}`. Marks the COI form received or needed. Only for COI roles. Any signed-in user. |
 | PUT | `/api/volunteers/{id}/days/{day}/check-in` | `{"checked_in": true/false}`. Checks the volunteer in for one scheduled day (`wed`, `thu`, ...) or undoes it. Any signed-in user. |
 | GET | `/api/notes` | Notes page entries, newest first. Any signed-in user. |
-| POST | `/api/notes` | `{"body"}`. Adds a note stamped with the current time and user. Any signed-in user. |
+| POST | `/api/notes` | `{"body", "author_name"}` (name optional, up to 100 characters). Adds a note stamped with the current time and user. Any signed-in user. |
 | DELETE | `/api/notes/{id}` | Deletes a note. Any signed-in user. |
 | GET | `/api/volunteer-lists` | Upload history, newest first. Admin only. |
 | POST | `/api/volunteer-lists` | Multipart upload, with the file in a field named `file`. The upload becomes the active list. Admin only. |

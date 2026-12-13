@@ -11,6 +11,7 @@ use crate::auth::CurrentUser;
 use crate::error::{AppError, AppResult};
 
 const MAX_NOTE_CHARS: usize = 10_000;
+const MAX_NAME_CHARS: usize = 100;
 
 pub fn router() -> Router<SqlitePool> {
     Router::new()
@@ -22,6 +23,8 @@ pub fn router() -> Router<SqlitePool> {
 struct EventNote {
     id: i64,
     body: String,
+    /// Name typed by the writer, if any.
+    author_name: Option<String>,
     /// ISO timestamp (UTC).
     created_at: String,
     created_by: String,
@@ -33,7 +36,7 @@ async fn list(
     State(pool): State<SqlitePool>,
 ) -> AppResult<Json<Vec<EventNote>>> {
     let notes = sqlx::query_as::<_, EventNote>(
-        "SELECT id, body, created_at, created_by FROM event_notes ORDER BY id DESC",
+        "SELECT id, body, author_name, created_at, created_by FROM event_notes ORDER BY id DESC",
     )
     .fetch_all(&pool)
     .await?;
@@ -43,6 +46,8 @@ async fn list(
 #[derive(Debug, Deserialize)]
 struct NewNote {
     body: String,
+    #[serde(default)]
+    author_name: Option<String>,
 }
 
 async fn create(
@@ -59,11 +64,22 @@ async fn create(
             "notes can be at most {MAX_NOTE_CHARS} characters"
         )));
     }
+    let author_name = req
+        .author_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|n| !n.is_empty());
+    if author_name.is_some_and(|n| n.chars().count() > MAX_NAME_CHARS) {
+        return Err(AppError::BadRequest(format!(
+            "the name can be at most {MAX_NAME_CHARS} characters"
+        )));
+    }
     let note = sqlx::query_as::<_, EventNote>(
-        "INSERT INTO event_notes (body, created_by) VALUES (?1, ?2)
-         RETURNING id, body, created_at, created_by",
+        "INSERT INTO event_notes (body, author_name, created_by) VALUES (?1, ?2, ?3)
+         RETURNING id, body, author_name, created_at, created_by",
     )
     .bind(body)
+    .bind(author_name)
     .bind(&user.username)
     .fetch_one(&pool)
     .await?;

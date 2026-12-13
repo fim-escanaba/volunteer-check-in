@@ -54,6 +54,8 @@ export interface UploadSummary {
 export interface EventNote {
   id: number
   body: string
+  /** Name typed by the writer, if any. */
+  author_name: string | null
   /** ISO timestamp (UTC). */
   created_at: string
   created_by: string
@@ -121,7 +123,8 @@ export const api = {
   /** Shared event notes, newest first. */
   notes: () => request<EventNote[]>('/notes'),
 
-  addNote: (body: string) => sendJson<EventNote>('POST', '/notes', { body }),
+  addNote: (body: string, authorName: string) =>
+    sendJson<EventNote>('POST', '/notes', { body, author_name: authorName }),
 
   deleteNote: (id: number) => request<void>(`/notes/${id}`, { method: 'DELETE' }),
 

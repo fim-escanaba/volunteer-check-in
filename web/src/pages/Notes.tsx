@@ -4,8 +4,13 @@ import { api, type EventNote } from '@/api'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDateTime } from '@/lib/format'
+
+/** The last name typed is remembered on this computer for the next note. */
+const NAME_KEY = 'vci.notes.authorName'
 
 /**
  * Shared event notes. Write in the blank area and add the note; each note is
@@ -14,6 +19,7 @@ import { formatDateTime } from '@/lib/format'
 export function Notes() {
   const [notes, setNotes] = useState<EventNote[] | null>(null)
   const [draft, setDraft] = useState('')
+  const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -28,7 +34,8 @@ export function Notes() {
     if (!draft.trim() || saving) return
     setSaving(true)
     try {
-      const note = await api.addNote(draft)
+      const note = await api.addNote(draft, name)
+      localStorage.setItem(NAME_KEY, name.trim())
       setNotes((ns) => [note, ...(ns ?? [])])
       setDraft('')
       setError(null)
@@ -54,6 +61,18 @@ export function Notes() {
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <Card>
         <CardContent className="flex flex-col gap-3">
+          <div className="flex max-w-xs flex-col gap-2">
+            <Label htmlFor="note-name">Name</Label>
+            <Input
+              id="note-name"
+              placeholder="Your name"
+              autoComplete="name"
+              maxLength={100}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="bg-transparent dark:bg-transparent"
+            />
+          </div>
           <Textarea
             aria-label="New note"
             placeholder="Write a note…"
@@ -67,7 +86,6 @@ export function Notes() {
               }
             }}
             className="min-h-40 resize-y bg-transparent text-base dark:bg-transparent"
-            autoFocus
           />
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
@@ -98,7 +116,14 @@ export function Notes() {
               <time dateTime={note.created_at} className="font-medium text-foreground">
                 {formatDateTime(note.created_at, { weekday: true })}
               </time>
-              <span>· {note.created_by}</span>
+              {note.author_name ? (
+                <span>
+                  · <span className="text-foreground">{note.author_name}</span>
+                  <span className="text-muted-foreground/70"> ({note.created_by})</span>
+                </span>
+              ) : (
+                <span>· {note.created_by}</span>
+              )}
               <Button
                 variant="ghost"
                 size="icon"
