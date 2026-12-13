@@ -1,0 +1,14 @@
+# Rust
+server/target/
+# Local database and logs from `cargo run` (debug builds use ./data)
+server/data/
+
+# Installer output
+dist/
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

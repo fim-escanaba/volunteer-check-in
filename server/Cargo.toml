@@ -1,0 +1,27 @@
+[package]
+name = "volunteer-check-in"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+axum = { version = "0.8.9", features = ["multipart"] }
+calamine = "0.40.0"
+chrono = { version = "0.4.46", features = ["serde"] }
+csv = "1.4.0"
+mime_guess = "2.0.5"
+rust-embed = "8.14.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros", "chrono"] }
+thiserror = "2.0.21"
+tokio = { version = "1.54.2", features = ["full"] }
+tower-http = { version = "0.7.1", features = ["cors", "trace"] }
+tracing = "0.1.44"
+tracing-subscriber = "0.3.23"
+
+[target."cfg(windows)".dependencies]
+windows-service = "0.8.1"
+
+[dev-dependencies]
+rust_xlsxwriter = "0.106.0"

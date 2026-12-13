@@ -1,0 +1,40 @@
+mod api;
+mod config;
+mod db;
+mod error;
+mod import;
+mod server;
+#[cfg(windows)]
+mod service;
+mod web;
+
+const USAGE: &str = "\
+Usage: volunteer-check-in [run|service]
+
+  run      Run the server in this console (default). Ctrl+C to stop.
+  service  Run as a Windows service. Only the Service Control Manager uses this.
+
+Environment: VCI_PORT, VCI_BIND, VCI_DATA_DIR (see README).";
+
+fn main() -> anyhow::Result<()> {
+    let command = std::env::args().nth(1);
+    match command.as_deref() {
+        None | Some("run") => run_console(),
+        #[cfg(windows)]
+        Some("service") => service::run(),
+        _ => {
+            eprintln!("{USAGE}");
+            std::process::exit(2);
+        }
+    }
+}
+
+#[tokio::main]
+async fn run_console() -> anyhow::Result<()> {
+    tracing_subscriber::fmt().init();
+    let config = config::Config::from_env()?;
+    server::run(config, async {
+        let _ = tokio::signal::ctrl_c().await;
+    })
+    .await
+}
