@@ -1,5 +1,5 @@
 //! Windows service entry point. The installer registers the executable as the
-//! `VolunteerCheckIn` service with the `service` argument; the Service Control
+//! `MIESCVolunteerCheckIn` service with the `service` argument; the Service Control
 //! Manager then calls into `service_main` below.
 
 use std::ffi::OsString;
@@ -14,7 +14,7 @@ use windows_service::{define_windows_service, service_dispatcher};
 
 use crate::config::Config;
 
-pub const SERVICE_NAME: &str = "VolunteerCheckIn";
+pub const SERVICE_NAME: &str = "MIESCVolunteerCheckIn";
 
 define_windows_service!(ffi_service_main, service_main);
 

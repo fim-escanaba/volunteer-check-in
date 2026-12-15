@@ -1,4 +1,4 @@
-# Volunteer Check-In
+# MIESC Volunteer Check-In
 
 Local volunteer check-in software. Import a volunteer roster from a CSV or Excel file, then check volunteers in and out from a browser.
 
@@ -37,20 +37,20 @@ Run the tests with `cargo test` in `server/`, and the type check and lint with `
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1
 ```
 
-This builds the frontend and then the server in release mode. The frontend is embedded in the server, so the result is a single `volunteer-check-in.exe`. The script then compiles `dist\VolunteerCheckIn-Setup-<version>.exe`, taking the version from `server/Cargo.toml`.
+This builds the frontend and then the server in release mode. The frontend is embedded in the server, so the result is a single `miesc-volunteer-check-in.exe`. The script then compiles `dist\MIESCVolunteerCheckIn-Setup-<version>.exe`, taking the version from `server/Cargo.toml`.
 
 The installer:
 
-- installs `volunteer-check-in.exe` to `C:\Program Files\Volunteer Check-In`
-- registers it as the `VolunteerCheckIn` Windows service, which starts automatically and restarts if it crashes
+- installs `miesc-volunteer-check-in.exe` to `C:\Program Files\FIM District Escanaba Event\MIESC Volunteer Check-In`
+- registers it as the `MIESCVolunteerCheckIn` Windows service, which starts automatically and restarts if it crashes
 - adds desktop and Start menu shortcuts that open `http://localhost:8420/`
 - asks for **network access** in a dropdown:
   - **This computer only** (default): the server listens on `127.0.0.1`.
-  - **This computer and other computers on the local network**: the installer sets `VCI_BIND=0.0.0.0` in the service's environment (`HKLM\SYSTEM\CurrentControlSet\Services\VolunteerCheckIn\Environment`). It also adds an inbound Windows Firewall rule named "Volunteer Check-In", which allows TCP 8420 to the app from the local subnet only, on every network profile. Other computers open `http://<computer name>:8420/`, or the computer's IP address. Change the default passwords first.
+  - **This computer and other computers on the local network**: the installer sets `VCI_BIND=0.0.0.0` in the service's environment (`HKLM\SYSTEM\CurrentControlSet\Services\MIESCVolunteerCheckIn\Environment`). It also adds an inbound Windows Firewall rule named "MIESC Volunteer Check-In", which allows TCP 8420 to the app from the local subnet only, on every network profile. Other computers open `http://<computer name>:8420/`, or the computer's IP address. Change the default passwords first.
 
-  The choice is remembered on upgrade. Run setup again to change it. Switching back to this computer only removes the firewall rule. For an unattended install, pass `/NETWORK=lan` or `/NETWORK=local`, for example `VolunteerCheckIn-Setup-0.1.0.exe /SILENT /NETWORK=lan`.
+  The choice is remembered on upgrade. Run setup again to change it. Switching back to this computer only removes the firewall rule. For an unattended install, pass `/NETWORK=lan` or `/NETWORK=local`, for example `MIESCVolunteerCheckIn-Setup-0.1.0.exe /SILENT /NETWORK=lan`.
 
-Uninstalling removes the service, shortcuts and firewall rule but **keeps the data** in `%ProgramData%\VolunteerCheckIn`, so a reinstall picks up where it left off.
+Uninstalling removes the service, shortcuts and firewall rule but **keeps the data** in `%ProgramData%\MIESCVolunteerCheckIn`, so a reinstall picks up where it left off.
 
 ## Configuration
 
@@ -60,7 +60,7 @@ The server reads these environment variables:
 | --- | --- | --- |
 | `VCI_PORT` | `8420` | HTTP port. If you change it, also change `AppPort` in `installer/setup.iss`. |
 | `VCI_BIND` | `127.0.0.1` | Bind address. Use `0.0.0.0` to let other devices on the network (for example tablets at a check-in table) reach the app. |
-| `VCI_DATA_DIR` | `%ProgramData%\VolunteerCheckIn` (release), `.\data` (debug) | Location of the SQLite database and `server.log`. |
+| `VCI_DATA_DIR` | `%ProgramData%\MIESCVolunteerCheckIn` (release), `.\data` (debug) | Location of the SQLite database and `server.log`. |
 
 ## Accounts
 

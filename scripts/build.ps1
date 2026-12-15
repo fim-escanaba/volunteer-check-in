@@ -1,5 +1,5 @@
 # Builds the frontend, the server (with the frontend embedded) and the Windows
-# installer. Output: dist\VolunteerCheckIn-Setup-<version>.exe
+# installer. Output: dist\MIESCVolunteerCheckIn-Setup-<version>.exe
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\build.ps1 [-SkipInstaller]
 

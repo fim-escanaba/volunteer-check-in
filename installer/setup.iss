@@ -1,4 +1,4 @@
-; Inno Setup script for Volunteer Check-In.
+; Inno Setup script for MIESC Volunteer Check-In.
 ; Build with scripts\build.ps1, which compiles the frontend and server first and
 ; passes AppVersion. To build by hand:
 ;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.1.0 installer\setup.iss
@@ -6,12 +6,13 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
-#define AppName "Volunteer Check-In"
-#define AppExe "volunteer-check-in.exe"
-#define ServiceName "VolunteerCheckIn"
+#define AppName "MIESC Volunteer Check-In"
+#define AppPublisher "FIM District Escanaba Event"
+#define AppExe "miesc-volunteer-check-in.exe"
+#define ServiceName "MIESCVolunteerCheckIn"
 #define AppPort "8420"
 #define AppUrl "http://localhost:" + AppPort + "/"
-#define FirewallRule "Volunteer Check-In"
+#define FirewallRule "MIESC Volunteer Check-In"
 #define ServiceKey "SYSTEM\CurrentControlSet\Services\" + ServiceName
 
 [Setup]
@@ -19,8 +20,8 @@
 AppId={{6F1C9C2E-8B5D-4E1A-9C47-2D3B6A8E5F10}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=FIM District Escanaba Event
-DefaultDirName={autopf}\{#AppName}
+AppPublisher={#AppPublisher}
+DefaultDirName={autopf}\{#AppPublisher}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 ; Registering a Windows service needs administrator rights.
@@ -28,7 +29,7 @@ PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=VolunteerCheckIn-Setup-{#AppVersion}
+OutputBaseFilename=MIESCVolunteerCheckIn-Setup-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -200,6 +201,14 @@ begin
     ApplyNetworkAccess();
     if RunSc('start {#ServiceName}') <> 0 then
       MsgBox('The {#AppName} service was installed but could not be started. ' +
-             'See %ProgramData%\VolunteerCheckIn\server.log for details.', mbError, MB_OK);
+             'See %ProgramData%\MIESCVolunteerCheckIn\server.log for details.', mbError, MB_OK);
   end;
+end;
+
+{ The app is installed under a publisher folder; remove that folder too once
+  it's empty. RemoveDir leaves it alone if anything else is still in it. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    RemoveDir(ExpandConstant('{autopf}\{#AppPublisher}'));
 end;

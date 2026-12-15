@@ -8,7 +8,7 @@ pub const DEFAULT_PORT: u16 = 8420;
 /// - `VCI_PORT`: port to listen on (default 8420)
 /// - `VCI_BIND`: address to bind (default 127.0.0.1; use 0.0.0.0 to allow other devices on the LAN)
 /// - `VCI_DATA_DIR`: where the database and logs live
-///   (default `%ProgramData%\VolunteerCheckIn` in release builds, `./data` in debug builds)
+///   (default `%ProgramData%\MIESCVolunteerCheckIn` in release builds, `./data` in debug builds)
 #[derive(Debug, Clone)]
 pub struct Config {
     pub addr: SocketAddr,
@@ -36,7 +36,7 @@ impl Config {
     }
 
     pub fn database_path(&self) -> PathBuf {
-        self.data_dir.join("volunteer-check-in.db")
+        self.data_dir.join("miesc-volunteer-check-in.db")
     }
 
     pub fn log_path(&self) -> PathBuf {
@@ -51,5 +51,5 @@ fn default_data_dir() -> PathBuf {
     let base = std::env::var_os("ProgramData")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
-    base.join("VolunteerCheckIn")
+    base.join("MIESCVolunteerCheckIn")
 }

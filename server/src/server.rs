@@ -25,7 +25,7 @@ pub async fn run(
     tracing::info!(
         addr = %config.addr,
         data_dir = %config.data_dir.display(),
-        "Volunteer Check-In server listening"
+        "MIESC Volunteer Check-In server listening"
     );
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown)

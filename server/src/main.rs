@@ -13,7 +13,7 @@ mod service;
 mod web;
 
 const USAGE: &str = "\
-Usage: volunteer-check-in [run|service]
+Usage: miesc-volunteer-check-in [run|service]
 
   run      Run the server in this console (default). Ctrl+C to stop.
   service  Run as a Windows service. Only the Service Control Manager uses this.
