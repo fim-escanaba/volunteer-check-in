@@ -20,12 +20,12 @@ use sqlx::SqlitePool;
 
 use crate::error::{AppError, AppResult};
 
-const COOKIE_NAME: &str = "vci_session";
+pub(crate) const COOKIE_NAME: &str = "vci_session";
 /// Check-in stations stay signed in for the length of an event.
 const SESSION_DAYS: i64 = 7;
 
 /// Accounts created on first start, when the users table is empty.
-const DEFAULT_USERS: &[(&str, &str, Role)] = &[
+pub(crate) const DEFAULT_USERS: &[(&str, &str, Role)] = &[
     ("volunteer", "volunteer", Role::Volunteer),
     ("admin", "Admin123!", Role::Admin),
 ];
@@ -76,7 +76,7 @@ pub async fn seed_default_users(pool: &SqlitePool) -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn hash_password(password: String) -> anyhow::Result<String> {
+pub(crate) async fn hash_password(password: String) -> anyhow::Result<String> {
     tokio::task::spawn_blocking(move || {
         Argon2::default()
             .hash_password(password.as_bytes())
@@ -86,7 +86,7 @@ async fn hash_password(password: String) -> anyhow::Result<String> {
     .await?
 }
 
-async fn verify_password(password: String, hash: String) -> bool {
+pub(crate) async fn verify_password(password: String, hash: String) -> bool {
     tokio::task::spawn_blocking(move || {
         PasswordHash::new(&hash)
             .map(|parsed| {
@@ -100,7 +100,7 @@ async fn verify_password(password: String, hash: String) -> bool {
     .unwrap_or(false)
 }
 
-fn token_hash(token: &str) -> String {
+pub(crate) fn token_hash(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
 }
 

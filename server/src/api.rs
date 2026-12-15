@@ -10,6 +10,7 @@ use crate::error::{AppError, AppResult};
 use crate::hats;
 use crate::import::{self, RowError, Weekday};
 use crate::notes;
+use crate::users;
 
 const MAX_UPLOAD_BYTES: usize = 20 * 1024 * 1024;
 const MAX_NOTE_CHARS: usize = 2000;
@@ -19,6 +20,7 @@ pub fn router() -> Router<SqlitePool> {
         .route("/health", get(health))
         .nest("/auth", auth::router())
         .nest("/notes", notes::router())
+        .nest("/users", users::router())
         .route("/volunteers", get(list_volunteers))
         .route("/volunteers/{id}/notes", put(update_notes))
         .route("/volunteers/{id}/coi", put(update_coi))

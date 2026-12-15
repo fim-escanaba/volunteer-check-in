@@ -185,6 +185,31 @@ begin
   Result := '';
 end;
 
+// The database and log live in the data folder under the install folder, and
+// hold volunteers' personal details. Version 0.1.0 kept them in
+// %ProgramData%\MIESCVolunteerCheckIn; move that folder over if it exists and
+// the install folder has no data folder yet.
+procedure PrepareDataDir();
+var
+  OldDir, DataDir: String;
+  ResultCode: Integer;
+begin
+  OldDir := ExpandConstant('{commonappdata}\MIESCVolunteerCheckIn');
+  DataDir := ExpandConstant('{app}\data');
+  if DirExists(OldDir) and not DirExists(DataDir) then
+    if not RenameFile(OldDir, DataDir) then
+      MsgBox('Existing data in ' + OldDir + ' could not be moved to ' + DataDir + '. ' +
+             'Stop the {#AppName} service and move the folder by hand.', mbError, MB_OK);
+  ForceDirectories(DataDir);
+  { Only SYSTEM (the service) and Administrators can read or change the data.
+    SIDs, not names, so this works on any Windows language. }
+  Exec(ExpandConstant('{sys}\icacls.exe'),
+    '"' + DataDir + '" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(ExpandConstant('{sys}\icacls.exe'), '"' + DataDir + '\*" /reset /T /C /Q',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   BinPath: String;
@@ -198,10 +223,11 @@ begin
     RunSc('description {#ServiceName} "Local server for {#AppName}. Serves {#AppUrl}"');
     { Restart automatically if the server crashes. }
     RunSc('failure {#ServiceName} reset= 86400 actions= restart/5000/restart/5000/restart/30000');
+    PrepareDataDir();
     ApplyNetworkAccess();
     if RunSc('start {#ServiceName}') <> 0 then
       MsgBox('The {#AppName} service was installed but could not be started. ' +
-             'See %ProgramData%\MIESCVolunteerCheckIn\server.log for details.', mbError, MB_OK);
+             'See ' + ExpandConstant('{app}\data\server.log') + ' for details.', mbError, MB_OK);
   end;
 end;
 

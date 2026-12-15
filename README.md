@@ -13,6 +13,7 @@ Everything runs on one Windows machine. The installer sets up a background Windo
 | `web/` | React + TypeScript frontend (Vite, Tailwind CSS, shadcn/ui). Add components with `npx shadcn@latest add <name>` in `web/`. |
 | `installer/setup.iss` | Inno Setup script for the Windows installer. |
 | `scripts/build.ps1` | Builds everything and produces the installer in `dist/`. |
+| `.github/workflows/release.yml` | Builds the installer and publishes a GitHub release when a `v*` tag is pushed. |
 
 ## Prerequisites
 
@@ -50,7 +51,25 @@ The installer:
 
   The choice is remembered on upgrade. Run setup again to change it. Switching back to this computer only removes the firewall rule. For an unattended install, pass `/NETWORK=lan` or `/NETWORK=local`, for example `MIESCVolunteerCheckIn-Setup-0.1.0.exe /SILENT /NETWORK=lan`.
 
-Uninstalling removes the service, shortcuts and firewall rule but **keeps the data** in `%ProgramData%\MIESCVolunteerCheckIn`, so a reinstall picks up where it left off.
+The database and `server.log` are kept in a `data` folder inside the install folder. The installer limits that folder to SYSTEM (the service) and Administrators, because it holds volunteers' personal details. If an install of 0.1.0 left data in `%ProgramData%\MIESCVolunteerCheckIn`, the installer moves it there.
+
+Uninstalling removes the service, shortcuts and firewall rule but **keeps the data** folder, so a reinstall picks up where it left off. To remove everything, delete `C:\Program Files\FIM District Escanaba Event\MIESC Volunteer Check-In` after uninstalling.
+
+## Releasing
+
+Releases are built by GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) on a Windows runner, using the same `scripts\build.ps1`:
+
+1. Bump `version` in `server/Cargo.toml`, and run `cargo check` in `server/` so `Cargo.lock` picks it up. Commit.
+2. Tag the commit with the same version and push both:
+
+   ```powershell
+   git tag -a v0.2.0 -m "v0.2.0"
+   git push origin main v0.2.0
+   ```
+
+The workflow runs the tests, builds the installer and creates the `v0.2.0` release with `MIESCVolunteerCheckIn-Setup-0.2.0.exe` attached. The release notes list the commits since the last release, and you can edit them on GitHub afterwards. If the tag doesn't match the version in `Cargo.toml`, the workflow fails before building, and no release is created.
+
+To test a build without releasing, run the **Release** workflow by hand from the Actions tab. The installer is attached to the run as an artifact.
 
 ## Configuration
 
@@ -60,7 +79,7 @@ The server reads these environment variables:
 | --- | --- | --- |
 | `VCI_PORT` | `8420` | HTTP port. If you change it, also change `AppPort` in `installer/setup.iss`. |
 | `VCI_BIND` | `127.0.0.1` | Bind address. Use `0.0.0.0` to let other devices on the network (for example tablets at a check-in table) reach the app. |
-| `VCI_DATA_DIR` | `%ProgramData%\MIESCVolunteerCheckIn` (release), `.\data` (debug) | Location of the SQLite database and `server.log`. |
+| `VCI_DATA_DIR` | `data` next to the program (release), `.\data` (debug) | Location of the SQLite database and `server.log`. |
 
 ## Accounts
 
@@ -70,6 +89,8 @@ On first start, when no users exist, the server creates two accounts:
 | --- | --- | --- |
 | `volunteer` | `volunteer` | Check-in screen, for volunteers running the check-in table |
 | `admin` | `Admin123!` | Settings: importing the event roster |
+
+Admins manage accounts under **Settings > Users**: add volunteer or admin accounts, change any account's password, and delete accounts. Passwords must be at least 8 characters. Changing a password signs that user out on every other device. An admin can't delete the account they're signed in with, so there is always at least one admin. Accounts still on a default password are flagged there; change both before the event.
 
 Usernames are not case-sensitive and passwords are. Passwords are stored as Argon2id hashes. Signing in sets an HttpOnly session cookie that lasts 7 days.
 
@@ -114,6 +135,10 @@ Volunteers whose role needs a COI form get a COI button in the last column of th
 | GET | `/api/notes` | Notes page entries, newest first. Any signed-in user. |
 | POST | `/api/notes` | `{"body", "author_name"}` (name optional, up to 100 characters). Adds a note stamped with the current time and user. Any signed-in user. |
 | DELETE | `/api/notes/{id}` | Deletes a note. Any signed-in user. |
+| GET | `/api/users` | All accounts, with `default_password` set on any still using its default password. Admin only. |
+| POST | `/api/users` | `{"username", "password", "role"}`. Adds an account (409 if the username is taken). Admin only. |
+| PUT | `/api/users/{id}/password` | `{"password"}`. Sets the password and ends that user's other sessions. Admin only. |
+| DELETE | `/api/users/{id}` | Deletes an account (not your own). Admin only. |
 | GET | `/api/volunteer-lists` | Upload history, newest first. Admin only. |
 | POST | `/api/volunteer-lists` | Multipart upload, with the file in a field named `file`. The upload becomes the active list. Admin only. |
 

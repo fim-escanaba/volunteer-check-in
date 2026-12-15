@@ -61,6 +61,17 @@ export interface EventNote {
   created_by: string
 }
 
+/** An account, as admins see it on the Settings page. */
+export interface Account {
+  id: number
+  username: string
+  role: Role
+  /** ISO timestamp (UTC). */
+  created_at: string
+  /** Still using the password it was created with on first start. */
+  default_password: boolean
+}
+
 export class ApiError extends Error {
   readonly status: number
 
@@ -127,6 +138,18 @@ export const api = {
     sendJson<EventNote>('POST', '/notes', { body, author_name: authorName }),
 
   deleteNote: (id: number) => request<void>(`/notes/${id}`, { method: 'DELETE' }),
+
+  /** All accounts, by username. Admin only. */
+  users: () => request<Account[]>('/users'),
+
+  createUser: (username: string, password: string, role: Role) =>
+    sendJson<Account>('POST', '/users', { username, password, role }),
+
+  /** Set a user's password; signs them out on other devices. Admin only. */
+  setPassword: (id: number, password: string) =>
+    sendJson<Account>('PUT', `/users/${id}/password`, { password }),
+
+  deleteUser: (id: number) => request<void>(`/users/${id}`, { method: 'DELETE' }),
 
   /** Upload history, newest first. Admin only. */
   volunteerLists: () => request<VolunteerList[]>('/volunteer-lists'),

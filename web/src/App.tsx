@@ -14,7 +14,8 @@ type AuthState =
   | { status: 'signed-out' }
   | { status: 'signed-in'; user: User }
 
-const PAGES: Record<string, React.ComponentType> = {
+/** Pages for each nav path. Each gets the signed-in user. */
+const PAGES: Record<string, React.ComponentType<{ user: User }>> = {
   '/check-in': CheckIn,
   '/settings': Settings,
   '/notes': Notes,
@@ -56,7 +57,7 @@ export default function App() {
       <Route element={<AppShell user={user} onSignOut={signOut} />}>
         {navFor(user.role).map(({ path }) => {
           const Page = PAGES[path]
-          return <Route key={path} path={path} element={<Page />} />
+          return <Route key={path} path={path} element={<Page user={user} />} />
         })}
       </Route>
       {/* Anything else, including another role's pages, goes to this user's home page. */}

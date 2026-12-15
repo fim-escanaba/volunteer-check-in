@@ -10,6 +10,7 @@ mod notes;
 mod server;
 #[cfg(windows)]
 mod service;
+mod users;
 mod web;
 
 const USAGE: &str = "\
