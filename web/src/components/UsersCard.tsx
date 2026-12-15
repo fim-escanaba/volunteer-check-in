@@ -72,8 +72,8 @@ export function UsersCard({ currentUser }: { currentUser: User }) {
       <CardHeader>
         <CardTitle>Users</CardTitle>
         <CardDescription>
-          Accounts that can sign in. Volunteers see Check-In and Notes; admins see Settings and
-          Notes. Changing a password signs that user out on every other device.
+          Accounts that can sign in. Volunteers see Notes and Check-In; admins see Notes, Users
+          and Settings. Changing a password signs that user out on every other device.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">

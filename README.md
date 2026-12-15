@@ -88,9 +88,9 @@ On first start, when no users exist, the server creates two accounts:
 | Username | Password | Role |
 | --- | --- | --- |
 | `volunteer` | `volunteer` | Check-in screen, for volunteers running the check-in table |
-| `admin` | `Admin123!` | Settings: importing the event roster |
+| `admin` | `Admin123!` | Users and Settings: managing accounts and importing the event roster |
 
-Admins manage accounts under **Settings > Users**: add volunteer or admin accounts, change any account's password, and delete accounts. Passwords must be at least 8 characters. Changing a password signs that user out on every other device. An admin can't delete the account they're signed in with, so there is always at least one admin. Accounts still on a default password are flagged there; change both before the event.
+Admins manage accounts on the **Users** page: add volunteer or admin accounts, change any account's password, and delete accounts. Passwords must be at least 8 characters. Changing a password signs that user out on every other device. An admin can't delete the account they're signed in with, so there is always at least one admin. Accounts still on a default password are flagged there; change both before the event.
 
 Usernames are not case-sensitive and passwords are. Passwords are stored as Argon2id hashes. Signing in sets an HttpOnly session cookie that lasts 7 days.
 
@@ -99,18 +99,31 @@ Usernames are not case-sensitive and passwords are. Passwords are stored as Argo
 An admin uploads the volunteer list on the **Settings** page. It can be the FIRST "Attendance & Event Planning" export as `.xlsx` or `.csv` (`.xls`, `.xlsm` and `.ods` also work). Every upload is kept in the upload history with its time and uploader, and the newest upload is the **active** list. The **Check-In** page shows only volunteers on the active list.
 
 - **Header row:** the importer finds it automatically, so the report preamble and PII warning above it are skipped. It's the first row with a last-name column plus a first-name column, or a single "Name" column. Only the first sheet of a workbook is read.
-- **Columns read:** Preferred First Name (falls back to Legal First Name), Last Name, Personal Pronouns, Role or Roles Assigned, Shirt Size, Day, Email, Phone and Notes. Matching ignores case, spaces and punctuation, and common aliases work. Every other column is ignored and never stored. That includes dietary restrictions, accommodations, youth protection status, and so on.
+- **Columns read:** Preferred First Name (falls back to Legal First Name), Last Name, Personal Pronouns, Role or Roles Assigned, Shirt Size, Day, Email, Phone, Notes and Years of Service. Matching ignores case, spaces and punctuation, and common aliases work. Every other column is ignored and never stored. That includes dietary restrictions, accommodations, youth protection status, and so on.
 - **Repeated rows:** the export has one row per volunteer per scheduled day. Rows for the same person are merged into one volunteer with all of their days, and all of their roles if they differ by day. Rows count as the same person when they share an email, or share a name when there's no email.
+- **Years of Service:** shown on the Check-In page when the export has the column. The older export format has it, and the "Roles Assigned" export doesn't. An upload without it keeps the numbers from an earlier upload.
 - **Notes:** notes are edited on the Check-In page and belong to the volunteer. A later upload of the same people keeps them. Volunteers are matched across uploads the same way rows are merged.
 - **Problems:** rows with no name are skipped, and unrecognized days are reported, but the person is still imported. Both are listed after the upload. An upload either fully succeeds or leaves the active list unchanged.
 
 ## Day check-ins
 
-The Scheduled Days column on the Check-In page has a **W / TH / F / S** box for each event day. Days the volunteer isn't scheduled are greyed out. Scheduled days are red with an X until someone at the check-in table clicks them, and then they turn green with a check for that day. Clicking a green day undoes the check-in. Each check-in records who made it and when.
+The Scheduled Days column on the Check-In page has a **W / TH / F / S** box for each event day. Days the volunteer isn't scheduled are greyed out. Scheduled days are red until someone at the check-in table clicks them, and then they turn green for that day. Clicking a green day undoes the check-in. Each check-in records who made it and when.
 
 ## Hat reminders
 
-When a list is uploaded, volunteers whose role is Control System Advisor, Robot Inspector or FIRST Technical Advisor Assistant get "Ask if they need a CSA hat." (or RI / FTAA) added to the top of their notes. It's added once per volunteer, so deleting it after asking keeps it gone on later uploads. The roles are listed in [server/src/hats.rs](server/src/hats.rs).
+When a list is uploaded, volunteers whose role is Control System Advisor, Robot Inspector or FIRST Technical Advisor Assistant get "Ask if they need a CSA hat." (or RI / FTAA) added to the top of their notes. Someone with two hat roles gets one line, such as "Ask if they need a CSA or RI hat." It's added once per volunteer, so deleting it after asking keeps it gone on later uploads. The roles are listed in [server/src/hats.rs](server/src/hats.rs).
+
+## Radios
+
+The Radio column on the Check-In page shows a green **YES** for volunteers whose role gets a radio, and a red **NO** for everyone else. Hovering over YES shows the channel. Only these roles get a radio: the ones on the MIESC Radio Allocation & Channel Assignment sheet, plus Event Manager, Pit Administration and Queuer.
+
+| Channel | Roles |
+| --- | --- |
+| 1 | Event Coordinator, Event Manager, Volunteer Coordinator, Event Assistant/Co-Coordinator, Pit Administration Supervisor, Pit Administration, Judge Advisor Assistant, A/V Attendant, First Aid/EMT |
+| 2 | Pit Queuing, Queuer, Lead Queuer |
+| 3 | FTA, FTAA, Scorekeeper, CSA, Lead Robot Inspector |
+
+The roles and the other names they may have in the export are listed in [server/src/radio.rs](server/src/radio.rs). Matching is exact, like COI roles, so "Robot Inspector" doesn't get a radio just because "Lead Robot Inspector" does.
 
 ## Notes page
 
@@ -118,7 +131,7 @@ The **Notes** tab is available to both accounts. It's a shared log for the event
 
 ## Conflict of interest (COI) forms
 
-Volunteers whose role needs a COI form get a COI button in the last column of the Check-In table. It's red with an X until someone marks the form received, and then it turns green with a check. The status belongs to the volunteer and is kept across list uploads. The roles are listed in [server/src/coi.rs](server/src/coi.rs). A volunteer holding several roles needs a COI if any one of them is on the list. Matching ignores case and spacing but is otherwise exact, so "Queuer" doesn't count as "Lead Queuer".
+Volunteers whose role needs a COI form get a button in the **Conflict of Interest** column, the last column of the Check-In table. It reads a red **Needed** until someone marks the form received, and then it turns into a green **Received**. Volunteers without a COI role have nothing in the column. The status belongs to the volunteer and is kept across list uploads. The roles are listed in [server/src/coi.rs](server/src/coi.rs). A volunteer holding several roles needs a COI if any one of them is on the list. Matching ignores case and spacing but is otherwise exact, so "Queuer" doesn't count as "Lead Queuer".
 
 ## API
 

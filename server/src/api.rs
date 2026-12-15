@@ -10,6 +10,7 @@ use crate::error::{AppError, AppResult};
 use crate::hats;
 use crate::import::{self, RowError, Weekday};
 use crate::notes;
+use crate::radio;
 use crate::users;
 
 const MAX_UPLOAD_BYTES: usize = 20 * 1024 * 1024;
@@ -61,6 +62,9 @@ pub struct Volunteer {
     pub needs_coi: bool,
     /// The COI form has been marked as received.
     pub coi_confirmed: bool,
+    pub years_of_service: Option<i64>,
+    /// Radio channel, if one of the volunteer's roles gets a radio.
+    pub radio_channel: Option<u8>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -75,6 +79,7 @@ struct VolunteerRow {
     scheduled_days: String,
     checked_in_days: Option<String>,
     coi_confirmed_at: Option<String>,
+    years_of_service: Option<i64>,
 }
 
 impl From<VolunteerRow> for Volunteer {
@@ -82,6 +87,8 @@ impl From<VolunteerRow> for Volunteer {
         Volunteer {
             needs_coi: coi::needs_coi(r.role.as_deref()),
             coi_confirmed: r.coi_confirmed_at.is_some(),
+            radio_channel: radio::radio_channel(r.role.as_deref()),
+            years_of_service: r.years_of_service,
             id: r.id,
             first_name: r.first_name,
             last_name: r.last_name,
@@ -107,7 +114,7 @@ fn split_codes(codes: &str) -> Vec<String> {
 macro_rules! select_volunteer {
     () => {
         "SELECT v.id, v.first_name, v.last_name, v.pronouns, v.role, v.shirt_size, v.notes,
-                v.scheduled_days, v.coi_confirmed_at,
+                v.scheduled_days, v.coi_confirmed_at, v.years_of_service,
                 (SELECT GROUP_CONCAT(d.day) FROM day_check_ins d WHERE d.volunteer_id = v.id)
                     AS checked_in_days
          FROM volunteers v "
@@ -402,7 +409,8 @@ async fn upload_volunteer_list(
                     "UPDATE volunteers
                      SET first_name = ?2, last_name = ?3, phone = ?4, pronouns = ?5, role = ?6,
                          shirt_size = ?7, notes = COALESCE(notes, ?8), scheduled_days = ?9,
-                         list_id = ?10, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                         list_id = ?10, years_of_service = COALESCE(?11, years_of_service),
+                         updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
                      WHERE id = ?1",
                 )
                 .bind(id)
@@ -415,6 +423,7 @@ async fn upload_volunteer_list(
                 .bind(&v.notes)
                 .bind(v.days_csv())
                 .bind(list_id)
+                .bind(v.years_of_service)
                 .execute(&mut *tx)
                 .await?;
                 updated += 1;
@@ -423,8 +432,9 @@ async fn upload_volunteer_list(
             None => {
                 let id: i64 = sqlx::query_scalar(
                     "INSERT INTO volunteers (first_name, last_name, email, phone, pronouns, role,
-                                             shirt_size, notes, scheduled_days, list_id)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                                             shirt_size, notes, scheduled_days, list_id,
+                                             years_of_service)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
                      RETURNING id",
                 )
                 .bind(&v.first_name)
@@ -437,6 +447,7 @@ async fn upload_volunteer_list(
                 .bind(&v.notes)
                 .bind(v.days_csv())
                 .bind(list_id)
+                .bind(v.years_of_service)
                 .fetch_one(&mut *tx)
                 .await?;
                 created += 1;

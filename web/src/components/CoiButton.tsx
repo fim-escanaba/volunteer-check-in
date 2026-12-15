@@ -1,11 +1,9 @@
 import { useState } from 'react'
-import { Check, X } from 'lucide-react'
-import { StatusIcon } from '@/components/DayCheckIns'
 import { cn } from '@/lib/utils'
 
 /**
  * Toggle for whether a volunteer's conflict of interest (COI) form has been
- * received: red with an X until it's marked, then green with a check.
+ * received: red "Needed" until it's marked, then green "Received".
  */
 export function CoiButton({
   confirmed,
@@ -32,7 +30,6 @@ export function CoiButton({
     }
   }
 
-  const Icon = confirmed ? Check : X
   return (
     <button
       type="button"
@@ -48,15 +45,14 @@ export function CoiButton({
             : 'Needs COI. Click to mark as received.'
       }
       className={cn(
-        'inline-flex h-7 items-center gap-1.5 rounded-md border pr-1 pl-2 text-xs font-semibold transition-colors disabled:opacity-60',
+        'inline-flex h-7 w-20 items-center justify-center rounded-md border text-xs font-semibold transition-colors disabled:opacity-60',
         confirmed
           ? 'border-green-600 bg-green-600 text-white hover:bg-green-700'
           : 'border-red-600 bg-red-600 text-white hover:bg-red-700',
         error && 'ring-2 ring-destructive/60',
       )}
     >
-      COI
-      <StatusIcon icon={Icon} />
+      {confirmed ? 'Received' : 'Needed'}
     </button>
   )
 }

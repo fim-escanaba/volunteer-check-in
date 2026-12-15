@@ -84,6 +84,7 @@ pub struct VolunteerRow {
     pub role: Option<String>,
     pub shirt_size: Option<String>,
     pub notes: Option<String>,
+    pub years_of_service: Option<i64>,
     pub days: BTreeSet<Weekday>,
 }
 
@@ -123,6 +124,7 @@ enum Field {
     Role,
     ShirtSize,
     Notes,
+    YearsOfService,
     Day,
 }
 
@@ -148,6 +150,9 @@ fn classify_header(h: &str) -> Option<Field> {
         | "job" => Field::Role,
         "shirtsize" | "tshirtsize" | "shirt" => Field::ShirtSize,
         "notes" | "note" | "comments" | "comment" => Field::Notes,
+        "yearsofservice" | "yearsvolunteered" | "yearsvolunteering" | "years" => {
+            Field::YearsOfService
+        }
         "day" | "days" | "shiftday" | "scheduledday" | "scheduleddays" => Field::Day,
         _ => return None,
     })
@@ -261,6 +266,15 @@ fn volunteers_from_table(table: Vec<Vec<String>>) -> anyhow::Result<ParsedFile> 
                 Some(Field::Role) => v.role = Some(owned),
                 Some(Field::ShirtSize) => v.shirt_size = Some(owned),
                 Some(Field::Notes) => v.notes = Some(owned),
+                Some(Field::YearsOfService) => match parse_years(value) {
+                    Some(years) => v.years_of_service = Some(years),
+                    None => parsed.errors.push(RowError {
+                        row: row_number,
+                        message: format!(
+                            "unrecognized years of service '{value}' (row still imported)"
+                        ),
+                    }),
+                },
                 Some(Field::Day) => {
                     for part in value.split([',', '/', ';', '&']) {
                         let part = part.trim();
@@ -339,6 +353,13 @@ fn merge(into: &mut VolunteerRow, from: VolunteerRow) {
     fill(&mut into.pronouns, from.pronouns);
     fill(&mut into.shirt_size, from.shirt_size);
     fill(&mut into.notes, from.notes);
+    into.years_of_service = into.years_of_service.max(from.years_of_service);
+}
+
+/// A whole, non-negative number of years: "3", "3.0", " 12 ".
+fn parse_years(value: &str) -> Option<i64> {
+    let years: f64 = value.trim().parse().ok()?;
+    (years >= 0.0 && years.fract() == 0.0 && years < 1000.0).then_some(years as i64)
 }
 
 /// "Last, First" or "First Middle Last".
@@ -415,6 +436,27 @@ Minor,Preferred First Name,Legal First Name,Last Name,Personal Pronouns,Role,Shi
                 (15, "unrecognized day 'Funday' (row still imported)")
             ]
         );
+    }
+
+    #[test]
+    fn reads_years_of_service() {
+        let csv = "\
+First Name,Last Name,Email,Day,Years of Service
+Sam,Rivera,sam@example.com,Thu,3
+Sam,Rivera,sam@example.com,Fri,4.0
+Jo,Park,jo@example.com,Fri,
+Lee,Moss,lee@example.com,Sat,lots
+";
+        let parsed = parse("list.csv", csv.as_bytes()).unwrap();
+        let years: Vec<_> = parsed
+            .volunteers
+            .iter()
+            .map(|v| v.years_of_service)
+            .collect();
+        // Merged rows keep the highest count; blank and unreadable values are None.
+        assert_eq!(years, [Some(4), None, None]);
+        assert_eq!(parsed.errors.len(), 1);
+        assert_eq!(parsed.errors[0].row, 5);
     }
 
     /// Shaped like the V2 "Assigned Volunteers" export: legal name before

@@ -24,6 +24,10 @@ export interface Volunteer {
   needs_coi: boolean
   /** The COI form has been marked as received. */
   coi_confirmed: boolean
+  /** From the list's Years of Service column, if it had one. */
+  years_of_service: number | null
+  /** Radio channel if one of the volunteer's roles gets a radio, otherwise null. */
+  radio_channel: number | null
 }
 
 export interface VolunteerList {
@@ -61,7 +65,7 @@ export interface EventNote {
   created_by: string
 }
 
-/** An account, as admins see it on the Settings page. */
+/** An account, as admins see it on the Users page. */
 export interface Account {
   id: number
   username: string

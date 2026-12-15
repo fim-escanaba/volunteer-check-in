@@ -1,4 +1,4 @@
-import { ClipboardCheck, NotebookPen, Settings, type LucideIcon } from 'lucide-react'
+import { ClipboardCheck, NotebookPen, Settings, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@/api'
 
 export interface NavItem {
@@ -11,10 +11,17 @@ export interface NavItem {
 
 /** Every page in the app, in sidebar order; each role only sees and can open its own. */
 export const NAV_ITEMS: NavItem[] = [
-  { path: '/check-in', label: 'Check-In', icon: ClipboardCheck, roles: ['volunteer'] },
-  { path: '/settings', label: 'Settings', icon: Settings, roles: ['admin'] },
   { path: '/notes', label: 'Notes', icon: NotebookPen, roles: ['volunteer', 'admin'] },
+  { path: '/check-in', label: 'Check-In', icon: ClipboardCheck, roles: ['volunteer'] },
+  { path: '/users', label: 'Users', icon: Users, roles: ['admin'] },
+  { path: '/settings', label: 'Settings', icon: Settings, roles: ['admin'] },
 ]
+
+/** Each role's landing page, which isn't necessarily first in the sidebar. */
+const HOME_PATHS: Record<Role, string> = {
+  volunteer: '/check-in',
+  admin: '/settings',
+}
 
 export function navFor(role: Role): NavItem[] {
   return NAV_ITEMS.filter((item) => item.roles.includes(role))
@@ -22,5 +29,5 @@ export function navFor(role: Role): NavItem[] {
 
 /** Where a user lands after signing in. */
 export function homePath(role: Role): string {
-  return navFor(role)[0].path
+  return HOME_PATHS[role]
 }

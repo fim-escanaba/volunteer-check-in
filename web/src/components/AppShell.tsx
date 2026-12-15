@@ -67,15 +67,19 @@ export function AppShell({ user, onSignOut }: { user: User; onSignOut: () => voi
         </SidebarFooter>
       </Sidebar>
 
-      <SidebarInset className="min-w-0 bg-muted">
+      {/* Fixed to the window's height: the header stays put and only the page scrolls. */}
+      <SidebarInset className="h-svh min-w-0 bg-muted">
         <header className="flex h-14 items-center gap-2 border-b bg-card px-4">
           <SidebarTrigger />
           <div aria-hidden className="mx-1 h-5 w-px bg-border" />
           <h1 className="text-base font-medium">{current?.label}</h1>
         </header>
-        <div className="relative isolate flex-1 p-6">
+        <div className="relative isolate flex min-h-0 flex-1 flex-col">
+          {/* Outside the scrolling area, so the logos stay put. */}
           <LogoBackground />
-          <Outlet />
+          <div className="flex min-h-0 flex-1 flex-col overflow-auto p-6">
+            <Outlet />
+          </div>
         </div>
       </SidebarInset>
     </SidebarProvider>

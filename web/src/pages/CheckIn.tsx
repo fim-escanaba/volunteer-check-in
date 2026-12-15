@@ -16,18 +16,33 @@ import {
 } from '@/components/ui/table'
 import { EVENT_DAYS } from '@/lib/days'
 import { formatDateTime, plural } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
-type SortKey = 'first_name' | 'last_name' | 'pronouns' | 'role' | 'shirt_size' | 'notes' | 'days'
+type SortKey =
+  | 'first_name'
+  | 'last_name'
+  | 'pronouns'
+  | 'role'
+  | 'years'
+  | 'shirt_size'
+  | 'notes'
+  | 'days'
+  | 'radio'
+  | 'coi'
 type Sort = { key: SortKey; dir: 'asc' | 'desc' }
 
-const COLUMNS: { key: SortKey; label: string }[] = [
+/** Columns in order. `wrap` lets a long label wrap onto two lines, at the given minimum width. */
+const COLUMNS: { key: SortKey; label: string; wrap?: string }[] = [
   { key: 'first_name', label: 'First Name' },
   { key: 'last_name', label: 'Last Name' },
   { key: 'pronouns', label: 'Pronouns' },
   { key: 'role', label: 'Role' },
-  { key: 'shirt_size', label: 'Shirt Size' },
+  { key: 'years', label: 'Years of Service', wrap: 'min-w-24' },
+  { key: 'shirt_size', label: 'Shirt Size', wrap: 'min-w-20' },
   { key: 'notes', label: 'Notes' },
   { key: 'days', label: 'Scheduled Days' },
+  { key: 'radio', label: 'Radio' },
+  { key: 'coi', label: 'Conflict of Interest', wrap: 'min-w-28' },
 ]
 
 const SHIRT_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL', 'XXXXL', '4XL']
@@ -40,6 +55,15 @@ function sortValue(v: Volunteer, key: SortKey): string | number | null {
       const rank = SHIRT_ORDER.indexOf(v.shirt_size.trim().toUpperCase())
       return rank === -1 ? 100 : rank
     }
+    case 'years':
+      return v.years_of_service
+    case 'radio':
+      // Radio first, then by channel.
+      return v.radio_channel ?? 100
+    case 'coi':
+      // Forms still needed first, then received; roles without a COI last.
+      if (!v.needs_coi) return null
+      return v.coi_confirmed ? 1 : 0
     case 'days': {
       // Earliest scheduled day first; Thu+Fri before Thu alone, etc.
       if (!EVENT_DAYS.some((d) => v.scheduled_days.includes(d.code))) return null
@@ -75,6 +99,22 @@ function matches(v: Volunteer, query: string): boolean {
     v.notes,
   ]
   return haystack.some((field) => field?.toLowerCase().includes(query))
+}
+
+/** Radio column: green YES with the channel on hover, or red NO. */
+function RadioBadge({ channel }: { channel: number | null }) {
+  const yes = channel !== null
+  return (
+    <span
+      title={yes ? `Radio on channel ${channel}` : 'No radio'}
+      className={cn(
+        'inline-flex h-7 w-11 items-center justify-center rounded-md text-xs font-semibold text-white',
+        yes ? 'bg-green-600' : 'bg-red-600',
+      )}
+    >
+      {yes ? 'YES' : 'NO'}
+    </span>
+  )
 }
 
 export function CheckIn() {
@@ -145,7 +185,8 @@ export function CheckIn() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    // Fills the page; only the table body scrolls, under its sticky header row.
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="relative w-full max-w-sm">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -169,8 +210,8 @@ export function CheckIn() {
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card">
-        <Table>
+      <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card">
+        <Table containerClassName="min-h-0 overflow-auto">
           <TableHeader>
             <TableRow>
               {COLUMNS.map((col) => {
@@ -180,26 +221,35 @@ export function CheckIn() {
                   <TableHead
                     key={col.key}
                     aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    // Sticky: stays at the top while the rows scroll. The shadow
+                    // stands in for the row border, which doesn't stick.
+                    className={cn(
+                      'sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]',
+                      col.wrap && ['whitespace-normal', col.wrap],
+                    )}
                   >
                     <button
                       type="button"
                       onClick={() => toggleSort(col.key)}
-                      className="-mx-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-muted"
+                      className="-mx-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-left hover:bg-muted"
                     >
                       {col.label}
-                      <Icon className={active ? 'size-3.5' : 'size-3.5 text-muted-foreground/60'} />
+                      <Icon
+                        className={cn(
+                          'shrink-0',
+                          active ? 'size-3.5' : 'size-3.5 text-muted-foreground/60',
+                        )}
+                      />
                     </button>
                   </TableHead>
                 )
               })}
-              {/* COI status; intentionally untitled. */}
-              <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={COLUMNS.length + 1} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={COLUMNS.length} className="h-24 text-center text-muted-foreground">
                   No volunteers match “{query.trim()}”.
                 </TableCell>
               </TableRow>
@@ -210,6 +260,7 @@ export function CheckIn() {
                   <TableCell className="font-medium">{v.last_name}</TableCell>
                   <TableCell className="text-muted-foreground">{v.pronouns}</TableCell>
                   <TableCell className="max-w-56 min-w-36 whitespace-normal">{v.role}</TableCell>
+                  <TableCell>{v.years_of_service}</TableCell>
                   <TableCell>{v.shirt_size}</TableCell>
                   <TableCell className="py-1">
                     <NoteInput
@@ -223,6 +274,9 @@ export function CheckIn() {
                       volunteer={v}
                       onToggle={(day, checkedIn) => setDayCheckIn(v.id, day, checkedIn)}
                     />
+                  </TableCell>
+                  <TableCell>
+                    <RadioBadge channel={v.radio_channel} />
                   </TableCell>
                   <TableCell>
                     {v.needs_coi && (

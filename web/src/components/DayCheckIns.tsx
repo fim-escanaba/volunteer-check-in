@@ -1,23 +1,13 @@
 import { useState } from 'react'
-import { Check, X } from 'lucide-react'
 import type { DayCode, Volunteer } from '@/api'
 import { EVENT_DAYS } from '@/lib/days'
 import { cn } from '@/lib/utils'
 
 /**
  * One box per event day. Greyed out on days the volunteer isn't scheduled;
- * otherwise red with an X until they're checked in for that day, then green
- * with a check. Clicking a scheduled day toggles its check-in.
+ * otherwise red until they're checked in for that day, then green. Clicking a
+ * scheduled day toggles its check-in.
  */
-/** Check or X in a small circle, set apart from the label. */
-export function StatusIcon({ icon: Icon }: { icon: typeof Check }) {
-  return (
-    <span className="grid size-4 place-items-center rounded-full bg-white/25">
-      <Icon className="size-2.5" strokeWidth={3.5} />
-    </span>
-  )
-}
-
 export function DayCheckIns({
   volunteer,
   onToggle,
@@ -54,14 +44,13 @@ export function DayCheckIns({
               key={d.code}
               title={`${d.name}: not scheduled`}
               aria-label={`${name}, ${d.name}: not scheduled`}
-              className="inline-flex h-7 w-11 items-center justify-center rounded-md border border-dashed text-[11px] font-semibold text-muted-foreground/40"
+              className="inline-flex h-7 w-9 items-center justify-center rounded-md border border-dashed text-[11px] font-semibold text-muted-foreground/40"
             >
               {d.label}
             </span>
           )
         }
 
-        const Icon = checkedIn ? Check : X
         return (
           <button
             key={d.code}
@@ -78,7 +67,7 @@ export function DayCheckIns({
                   : `${d.name}: not checked in. Click to check in.`
             }
             className={cn(
-              'inline-flex h-7 w-11 items-center justify-center gap-1 rounded-md border px-1 text-[11px] font-semibold text-white transition-colors disabled:opacity-60',
+              'inline-flex h-7 w-9 items-center justify-center rounded-md border text-[11px] font-semibold text-white transition-colors disabled:opacity-60',
               checkedIn
                 ? 'border-green-600 bg-green-600 hover:bg-green-700'
                 : 'border-red-600 bg-red-600 hover:bg-red-700',
@@ -86,7 +75,6 @@ export function DayCheckIns({
             )}
           >
             {d.label}
-            <StatusIcon icon={Icon} />
           </button>
         )
       })}

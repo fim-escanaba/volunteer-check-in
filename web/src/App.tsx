@@ -8,6 +8,7 @@ import { CheckIn } from '@/pages/CheckIn'
 import { Notes } from '@/pages/Notes'
 import { Settings } from '@/pages/Settings'
 import { SignIn } from '@/pages/SignIn'
+import { Users } from '@/pages/Users'
 
 type AuthState =
   | { status: 'loading' }
@@ -18,6 +19,7 @@ type AuthState =
 const PAGES: Record<string, React.ComponentType<{ user: User }>> = {
   '/check-in': CheckIn,
   '/settings': Settings,
+  '/users': Users,
   '/notes': Notes,
 }
 

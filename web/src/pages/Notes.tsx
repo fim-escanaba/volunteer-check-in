@@ -58,7 +58,7 @@ export function Notes() {
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
+    <div className="flex max-w-5xl flex-col gap-4">
       <Card>
         <CardContent className="flex flex-col gap-3">
           <div className="flex max-w-xs flex-col gap-2">

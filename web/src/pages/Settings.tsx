@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CircleAlert, CircleCheck, FileSpreadsheet, Upload } from 'lucide-react'
-import { api, type UploadSummary, type User, type VolunteerList } from '@/api'
+import { api, type UploadSummary, type VolunteerList } from '@/api'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -18,18 +18,16 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { UsersCard } from '@/components/UsersCard'
 import { formatDateTime, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const ACCEPT = '.xlsx,.xls,.xlsm,.csv'
 const MAX_ISSUES_SHOWN = 10
 
-export function Settings({ user }: { user: User }) {
+export function Settings() {
   return (
     <div className="flex max-w-5xl flex-col gap-6">
       <VolunteerListCard />
-      <UsersCard currentUser={user} />
     </div>
   )
 }

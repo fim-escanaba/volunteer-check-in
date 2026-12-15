@@ -25,17 +25,22 @@ fn normalize(role: &str) -> String {
         .collect()
 }
 
-/// One "Ask if they need a … hat." line per hat the volunteer's roles
-/// (comma-separated when they hold several) come with, joined by newlines.
-/// None if no role comes with a hat.
+/// "Ask if they need a CSA hat." for a volunteer whose roles (comma-separated
+/// when they hold several) come with a hat. Several hats share one line:
+/// "Ask if they need a CSA or RI hat." None if no role comes with a hat.
 pub fn hat_note(roles: Option<&str>) -> Option<String> {
     let roles: Vec<String> = roles?.split(',').map(normalize).collect();
-    let lines: Vec<String> = HAT_ROLES
+    let hats: Vec<&str> = HAT_ROLES
         .iter()
         .filter(|(_, names)| names.iter().any(|n| roles.contains(&normalize(n))))
-        .map(|(hat, _)| format!("Ask if they need a {hat} hat."))
+        .map(|(hat, _)| *hat)
         .collect();
-    (!lines.is_empty()).then(|| lines.join("\n"))
+    let list = match hats.as_slice() {
+        [] => return None,
+        [one] => (*one).to_owned(),
+        [rest @ .., last] => format!("{} or {last}", rest.join(", ")),
+    };
+    Some(format!("Ask if they need a {list} hat."))
 }
 
 #[cfg(test)]
@@ -58,7 +63,11 @@ mod tests {
         );
         assert_eq!(
             hat_note(Some("Robot Inspector, Control System Advisor")).as_deref(),
-            Some("Ask if they need a CSA hat.\nAsk if they need a RI hat.")
+            Some("Ask if they need a CSA or RI hat.")
+        );
+        assert_eq!(
+            hat_note(Some("FTAA, Robot Inspector, CSA")).as_deref(),
+            Some("Ask if they need a CSA, RI or FTAA hat.")
         );
     }
 
