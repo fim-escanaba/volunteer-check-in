@@ -9,8 +9,8 @@ use axum_extra::extract::CookieJar;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
-use crate::auth::{self, AdminUser, Role};
-use crate::error::{AppError, AppResult};
+use crate::accounts::auth::{self, AdminUser, Role};
+use crate::app::error::{AppError, AppResult};
 
 const MAX_USERNAME_CHARS: usize = 50;
 const MIN_PASSWORD_CHARS: usize = 8;

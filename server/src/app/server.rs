@@ -3,8 +3,10 @@ use std::future::Future;
 use axum::Router;
 use tower_http::trace::TraceLayer;
 
-use crate::config::Config;
-use crate::{api, auth, db, web};
+use crate::accounts::auth;
+use crate::api;
+use crate::app::config::Config;
+use crate::app::{db, web};
 
 /// Opens the database, runs migrations and serves HTTP until `shutdown` resolves.
 pub async fn run(

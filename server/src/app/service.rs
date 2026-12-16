@@ -12,7 +12,7 @@ use windows_service::service::{
 use windows_service::service_control_handler::{self, ServiceControlHandlerResult};
 use windows_service::{define_windows_service, service_dispatcher};
 
-use crate::config::Config;
+use crate::app::config::Config;
 
 pub const SERVICE_NAME: &str = "MIESCVolunteerCheckIn";
 
@@ -68,7 +68,7 @@ fn run_service() -> anyhow::Result<()> {
     set_state(ServiceState::Running, 0)?;
 
     let runtime = tokio::runtime::Runtime::new()?;
-    let result = runtime.block_on(crate::server::run(config, async {
+    let result = runtime.block_on(crate::app::server::run(config, async {
         let _ = stop_rx.await;
     }));
     if let Err(e) = &result {

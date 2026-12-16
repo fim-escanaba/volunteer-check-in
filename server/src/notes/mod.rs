@@ -7,8 +7,8 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
-use crate::auth::CurrentUser;
-use crate::error::{AppError, AppResult};
+use crate::accounts::auth::CurrentUser;
+use crate::app::error::{AppError, AppResult};
 
 const MAX_NOTE_CHARS: usize = 10_000;
 const MAX_NAME_CHARS: usize = 100;

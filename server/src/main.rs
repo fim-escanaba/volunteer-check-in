@@ -1,21 +1,14 @@
-mod abbreviations;
+mod accounts;
 mod api;
-mod auth;
-mod coi;
-mod config;
-mod db;
-mod error;
-mod hats;
-mod import;
+mod app;
+mod badges;
 mod notes;
-mod radio;
 mod roles;
-mod sponsor_logos;
-mod server;
+mod volunteers;
+
 #[cfg(windows)]
-mod service;
-mod users;
-mod web;
+use app::service;
+use app::{config, server};
 
 const USAGE: &str = "\
 Usage: miesc-volunteer-check-in [run|service]

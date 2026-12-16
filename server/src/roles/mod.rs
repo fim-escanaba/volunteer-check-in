@@ -1,11 +1,14 @@
 //! Roles held by volunteers on the active list, for the admin pages that set
 //! rules per role (badge abbreviations, radios).
 
+pub mod abbreviations;
+pub mod radio;
+
 use std::collections::BTreeMap;
 
 use sqlx::SqlitePool;
 
-use crate::error::AppResult;
+use crate::app::error::AppResult;
 
 /// Each volunteer's roles on the active list, split from "Referee, Field Reset".
 pub async fn active_role_lists(pool: &SqlitePool) -> AppResult<Vec<Vec<String>>> {

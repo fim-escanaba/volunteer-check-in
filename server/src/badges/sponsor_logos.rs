@@ -11,8 +11,8 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
-use crate::auth::{AdminUser, CurrentUser};
-use crate::error::{AppError, AppResult};
+use crate::accounts::auth::{AdminUser, CurrentUser};
+use crate::app::error::{AppError, AppResult};
 
 const MAX_LOGO_BYTES: usize = 5 * 1024 * 1024;
 const MAX_NAME_CHARS: usize = 100;
@@ -48,8 +48,8 @@ async fn list(
     let logos = sqlx::query_as::<_, SponsorLogo>(
         "SELECT id, name, selected, uploaded_at, uploaded_by FROM sponsor_logos ORDER BY id",
     )
-        .fetch_all(&pool)
-        .await?;
+    .fetch_all(&pool)
+    .await?;
     Ok(Json(logos))
 }
 

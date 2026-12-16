@@ -11,8 +11,8 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
-use crate::auth::{AdminUser, CurrentUser};
-use crate::error::{AppError, AppResult};
+use crate::accounts::auth::{AdminUser, CurrentUser};
+use crate::app::error::{AppError, AppResult};
 use crate::roles;
 
 const MAX_CHARS: usize = 100;
@@ -20,7 +20,10 @@ const MAX_CHARS: usize = 100;
 /// Built-in abbreviations. A role written "A / B" applies to a volunteer who
 /// holds both A and B, in either order.
 const DEFAULTS: &[(&str, &str)] = &[
-    ("Event Manager / Volunteer Coordinator", "Event/Volunteer Coordinator"),
+    (
+        "Event Manager / Volunteer Coordinator",
+        "Event/Volunteer Coordinator",
+    ),
     ("FIRST Technical Advisor Assistant", "FTAA"),
     ("Pit Administration Supervisor", "Pit Admin Supervisor"),
     ("Event Operations Assistant", "Event Operations Asst."),
@@ -39,7 +42,12 @@ pub fn router() -> Router<SqlitePool> {
 pub fn role_key(role: &str) -> String {
     let mut parts: Vec<String> = role
         .split('/')
-        .map(|p| p.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase())
+        .map(|p| {
+            p.split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .to_lowercase()
+        })
         .filter(|p| !p.is_empty())
         .collect();
     parts.sort();
@@ -51,7 +59,10 @@ fn key_parts(key: &str) -> Vec<String> {
 }
 
 fn defaults() -> HashMap<String, &'static str> {
-    DEFAULTS.iter().map(|(role, short)| (role_key(role), *short)).collect()
+    DEFAULTS
+        .iter()
+        .map(|(role, short)| (role_key(role), *short))
+        .collect()
 }
 
 #[derive(Debug, Serialize)]
@@ -75,8 +86,10 @@ async fn list(
         sqlx::query_as("SELECT role_key, role, abbreviation FROM role_abbreviations")
             .fetch_all(&pool)
             .await?;
-    let saved_by_key: HashMap<&str, &str> =
-        saved.iter().map(|(k, _, a)| (k.as_str(), a.as_str())).collect();
+    let saved_by_key: HashMap<&str, &str> = saved
+        .iter()
+        .map(|(k, _, a)| (k.as_str(), a.as_str()))
+        .collect();
     let defaults = defaults();
 
     let role_lists = roles::active_role_lists(&pool).await?;

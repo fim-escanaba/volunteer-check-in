@@ -10,8 +10,8 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
-use crate::auth::AdminUser;
-use crate::error::{AppError, AppResult};
+use crate::accounts::auth::AdminUser;
+use crate::app::error::{AppError, AppResult};
 use crate::roles;
 
 const MAX_CHANNEL: u8 = 99;
@@ -260,6 +260,9 @@ mod tests {
         assert_eq!(rules.channel(Some("Scorekeeper")), None);
         // Other roles keep their defaults, and the lowest channel still wins.
         assert_eq!(rules.channel(Some("Scorekeeper, Lead Queuer")), Some(2));
-        assert_eq!(rules.channel(Some("Judge Advisor, Volunteer Coordinator")), Some(1));
+        assert_eq!(
+            rules.channel(Some("Judge Advisor, Volunteer Coordinator")),
+            Some(1)
+        );
     }
 }

@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
 
-use crate::error::{AppError, AppResult};
+use crate::app::error::{AppError, AppResult};
 
 pub(crate) const COOKIE_NAME: &str = "vci_session";
 /// Check-in stations stay signed in for the length of an event.
