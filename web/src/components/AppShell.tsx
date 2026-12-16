@@ -1,4 +1,5 @@
-import { LogOut, UserRound } from 'lucide-react'
+import { ChevronRight, LogOut, UserRound } from 'lucide-react'
+import { Collapsible } from 'radix-ui'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import type { User } from '@/api'
 import { LogoBackground } from '@/components/LogoBackground'
@@ -13,17 +14,20 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarProvider,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
 import { appName } from '@/lib/event'
-import { navFor } from '@/lib/nav'
+import { navFor, pagesFor, type NavItem } from '@/lib/nav'
 
 /** Layout for signed-in users: role-based navigation on the left, page on the right. */
 export function AppShell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const { pathname } = useLocation()
   const items = navFor(user.role)
-  const current = items.find((item) => pathname.startsWith(item.path))
+  const current = pagesFor(user.role).find((page) => pathname.startsWith(page.path))
 
   return (
     <SidebarProvider>
@@ -37,16 +41,20 @@ export function AppShell({ user, onSignOut }: { user: User; onSignOut: () => voi
             <SidebarGroupContent>
               {/* A gap between items, so the current page and a hovered one don't run together. */}
               <SidebarMenu className="gap-1.5">
-                {items.map((item) => (
-                  <SidebarMenuItem key={item.path}>
-                    <SidebarMenuButton asChild isActive={item === current}>
-                      <NavLink to={item.path}>
-                        <item.icon />
-                        <span>{item.label}</span>
-                      </NavLink>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                {items.map((item) =>
+                  item.children ? (
+                    <NavGroup key={item.path} group={item} current={current} />
+                  ) : (
+                    <SidebarMenuItem key={item.path}>
+                      <SidebarMenuButton asChild isActive={item === current}>
+                        <NavLink to={item.path}>
+                          <item.icon />
+                          <span>{item.label}</span>
+                        </NavLink>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ),
+                )}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
@@ -85,5 +93,39 @@ export function AppShell({ user, onSignOut }: { user: User; onSignOut: () => voi
         </div>
       </SidebarInset>
     </SidebarProvider>
+  )
+}
+
+/** A sidebar item that opens to show its pages; open to begin with when one of them is showing. */
+function NavGroup({ group, current }: { group: NavItem; current: NavItem | undefined }) {
+  const children = group.children ?? []
+  const holdsCurrent = current !== undefined && children.includes(current)
+
+  return (
+    <Collapsible.Root asChild defaultOpen={holdsCurrent} className="group/collapsible">
+      <SidebarMenuItem>
+        <Collapsible.Trigger asChild>
+          <SidebarMenuButton>
+            <group.icon />
+            <span>{group.label}</span>
+            <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
+          </SidebarMenuButton>
+        </Collapsible.Trigger>
+        <Collapsible.Content>
+          <SidebarMenuSub className="mt-1">
+            {children.map((page) => (
+              <SidebarMenuSubItem key={page.path}>
+                <SidebarMenuSubButton asChild isActive={page === current}>
+                  <NavLink to={page.path}>
+                    <page.icon />
+                    <span>{page.label}</span>
+                  </NavLink>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+            ))}
+          </SidebarMenuSub>
+        </Collapsible.Content>
+      </SidebarMenuItem>
+    </Collapsible.Root>
   )
 }

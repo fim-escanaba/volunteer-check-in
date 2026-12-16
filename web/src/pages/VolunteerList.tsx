@@ -24,7 +24,8 @@ import { cn } from '@/lib/utils'
 const ACCEPT = '.xlsx,.xls,.xlsm,.csv'
 const MAX_ISSUES_SHOWN = 10
 
-export function Settings() {
+/** Settings > Volunteer List: upload the volunteer list and see past uploads. */
+export function VolunteerListPage() {
   return (
     <div className="flex max-w-5xl flex-col gap-6">
       <VolunteerListCard />

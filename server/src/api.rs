@@ -10,7 +10,8 @@ use crate::error::{AppError, AppResult};
 use crate::hats;
 use crate::import::{self, RowError, Weekday};
 use crate::notes;
-use crate::radio;
+use crate::abbreviations;
+use crate::radio::{self, RadioRules};
 use crate::sponsor_logos;
 use crate::users;
 
@@ -24,6 +25,8 @@ pub fn router() -> Router<SqlitePool> {
         .nest("/notes", notes::router())
         .nest("/users", users::router())
         .nest("/sponsor-logos", sponsor_logos::router())
+        .nest("/role-abbreviations", abbreviations::router())
+        .nest("/radio-roles", radio::router())
         .route("/volunteers", get(list_volunteers))
         .route("/volunteers/{id}/notes", put(update_notes))
         .route("/volunteers/{id}/coi", put(update_coi))
@@ -88,12 +91,12 @@ struct VolunteerRow {
     badge_printed_at: Option<String>,
 }
 
-impl From<VolunteerRow> for Volunteer {
-    fn from(r: VolunteerRow) -> Self {
+impl Volunteer {
+    fn from_row(r: VolunteerRow, radio: &RadioRules) -> Self {
         Volunteer {
             needs_coi: coi::needs_coi(r.role.as_deref()),
             coi_confirmed: r.coi_confirmed_at.is_some(),
-            radio_channel: radio::radio_channel(r.role.as_deref()),
+            radio_channel: radio.channel(r.role.as_deref()),
             years_of_service: r.years_of_service,
             badge_printed_at: r.badge_printed_at,
             id: r.id,
@@ -174,16 +177,23 @@ async fn list_volunteers(
     .await?;
     Ok(Json(ActiveVolunteers {
         list,
-        volunteers: volunteers.into_iter().map(Volunteer::from).collect(),
+        volunteers: {
+            let radio = RadioRules::load(&pool).await?;
+            volunteers
+                .into_iter()
+                .map(|r| Volunteer::from_row(r, &radio))
+                .collect()
+        },
     }))
 }
 
 async fn fetch_volunteer(pool: &SqlitePool, id: i64) -> AppResult<Volunteer> {
+    let radio = RadioRules::load(pool).await?;
     sqlx::query_as::<_, VolunteerRow>(concat!(select_volunteer!(), "WHERE v.id = ?1"))
         .bind(id)
         .fetch_optional(pool)
         .await?
-        .map(Volunteer::from)
+        .map(|r| Volunteer::from_row(r, &radio))
         .ok_or(AppError::NotFound)
 }
 

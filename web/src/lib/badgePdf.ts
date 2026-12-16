@@ -1,6 +1,5 @@
 import type { PDFFont, PDFImage, PDFPage } from 'pdf-lib'
 import builtInLogoUrl from '@/assets/mtu-logo.png'
-import { badgeTitle } from '@/lib/badgeRoles'
 import {
   LABEL_RADIUS,
   LABELS_PER_SHEET,
@@ -16,7 +15,8 @@ export interface Badge {
   firstName: string
   lastName: string
   pronouns: string | null
-  role: string | null
+  /** The role as printed, already abbreviated (see badgeTitle). */
+  title: string
 }
 
 export interface SheetOptions {
@@ -150,8 +150,7 @@ function drawBadge(page: PDFPage, fonts: Fonts, logo: PDFImage, rect: LabelRect,
   const { name, title, pronouns, event } = LAYOUT
 
   centered(page, fonts.bold, badgeName(badge.firstName, badge.lastName), rect, name.from, name.size, name.min)
-  const roleTitle = badgeTitle(badge.role)
-  if (roleTitle) centered(page, fonts.regular, roleTitle, rect, title.from, title.size, title.min)
+  if (badge.title) centered(page, fonts.regular, badge.title, rect, title.from, title.size, title.min)
   if (badge.pronouns) {
     centered(page, fonts.regular, badge.pronouns, rect, pronouns.from, pronouns.size, pronouns.min)
   }

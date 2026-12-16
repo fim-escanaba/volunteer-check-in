@@ -1,48 +1,40 @@
+import type { RoleAbbreviation } from '@/api'
+
 /**
- * Shorter names for roles too long to print well on a name badge. Keys are
- * role names as they appear in the volunteer list, matched ignoring case and
- * spacing; roles not listed print as they are.
+ * Matches a role however it's written: case, spacing and the order of the
+ * parts of a combined role ("Event Manager / Volunteer Coordinator") don't
+ * matter. Must match `role_key` in server/src/abbreviations.rs.
  */
-const ABBREVIATIONS: Record<string, string> = {
-  'Event Manager / Volunteer Coordinator': 'Event/Volunteer Coordinator',
-  'FIRST Technical Advisor Assistant': 'FTAA',
-  'Pit Administration Supervisor': 'Pit Admin Supervisor',
-  'Event Operations Assistant': 'Event Operations Asst.',
-  'Volunteer Room Assistant': 'Volunteer Room Asst.',
-  'Control System Advisor': 'Control System Advsr.',
-  'Safety Manager': 'Safety Mgr.',
-  'Event Manager': 'Event Coordinator',
-}
-
-/** Roles that have an abbreviation, to suggest when typing a role by hand. */
-export const ABBREVIATED_ROLES = Object.keys(ABBREVIATIONS)
-
-/** Roles held together that print as one title. Keys are normalized and sorted. */
-const COMBINED: Record<string, string> = {
-  'event manager|volunteer coordinator': 'Event/Volunteer Coordinator',
-}
-
-function normalize(role: string): string {
+export function roleKey(role: string): string {
   return role
-    .toLowerCase()
-    .replace(/\s*\/\s*/g, ' / ')
-    .replace(/\s+/g, ' ')
-    .trim()
+    .split('/')
+    .map((part) => part.split(/\s+/).filter(Boolean).join(' ').toLowerCase())
+    .filter(Boolean)
+    .sort()
+    .join(' / ')
 }
 
-const BY_ROLE = new Map(Object.entries(ABBREVIATIONS).map(([role, short]) => [normalize(role), short]))
+/** Role key -> what it prints as, from the server's list; roles printing in full are left out. */
+export type Abbreviations = Map<string, string>
+
+export function abbreviationMap(list: RoleAbbreviation[]): Abbreviations {
+  return new Map(list.filter((r) => r.abbreviation).map((r) => [roleKey(r.role), r.abbreviation]))
+}
 
 /**
- * The title for a badge from a volunteer's roles ("Judge Advisor, Referee"):
- * each role abbreviated where there's an abbreviation for it.
+ * The title for a badge from a volunteer's roles ("Judge Advisor, Referee"),
+ * each role abbreviated where it has one. Several roles with an abbreviation
+ * for the combination (e.g. Event Manager and Volunteer Coordinator) print as that.
  */
-export function badgeTitle(roles: string | null): string {
+export function badgeTitle(roles: string | null, abbreviations: Abbreviations): string {
   if (!roles) return ''
   const list = roles
     .split(',')
     .map((r) => r.trim())
     .filter(Boolean)
-  const combined = COMBINED[list.map(normalize).sort().join('|')]
-  if (combined) return combined
-  return list.map((role) => BY_ROLE.get(normalize(role)) ?? role).join(', ')
+  if (list.length > 1) {
+    const combined = abbreviations.get(roleKey(list.join(' / ')))
+    if (combined) return combined
+  }
+  return list.map((role) => abbreviations.get(roleKey(role)) ?? role).join(', ')
 }

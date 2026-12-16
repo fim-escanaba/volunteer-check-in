@@ -89,7 +89,7 @@ On first start, when no users exist, the server creates two accounts:
 | Username | Password | Role |
 | --- | --- | --- |
 | `volunteer` | `volunteer` | Check-in screen, for volunteers running the check-in table |
-| `admin` | `Admin123!` | Users and Settings: managing accounts and importing the event roster |
+| `admin` | `Admin123!` | Everything volunteers see, plus Users and Settings: managing accounts, importing the event roster, role abbreviations and radio allocation |
 
 Admins manage accounts on the **Users** page: add volunteer or admin accounts, change any account's password, and delete accounts. Passwords must be at least 8 characters. Changing a password signs that user out on every other device. An admin can't delete the account they're signed in with, so there is always at least one admin. Accounts still on a default password are flagged there; change both before the event.
 
@@ -97,7 +97,7 @@ Usernames are not case-sensitive and passwords are. Passwords are stored as Argo
 
 ## Volunteer List
 
-An admin uploads the volunteer list on the **Settings** page. It can be the FIRST "Attendance & Event Planning" export as `.xlsx` or `.csv` (`.xls`, `.xlsm` and `.ods` also work). Every upload is kept in the upload history with its time and uploader, and the newest upload is the **active** list. The **Check-In** page shows only volunteers on the active list.
+An admin uploads the volunteer list on the **Settings > Volunteer List** page. It can be the FIRST "Attendance & Event Planning" export as `.xlsx` or `.csv` (`.xls`, `.xlsm` and `.ods` also work). Every upload is kept in the upload history with its time and uploader, and the newest upload is the **active** list. The **Check-In** page shows only volunteers on the active list.
 
 - **Header row:** the importer finds it automatically, so the report preamble and PII warning above it are skipped. It's the first row with a last-name column plus a first-name column, or a single "Name" column. Only the first sheet of a workbook is read.
 - **Columns read:** Preferred First Name (falls back to Legal First Name), Last Name, Personal Pronouns, Role or Roles Assigned, Shirt Size, Day, Email, Phone, Notes and Years of Service. Matching ignores case, spaces and punctuation, and common aliases work. Every other column is ignored and never stored. That includes dietary restrictions, accommodations, youth protection status, and so on.
@@ -116,7 +116,7 @@ When a list is uploaded, volunteers whose role is Control System Advisor, Robot 
 
 ## Radios
 
-The Radio column on the Check-In page shows a green **YES** for volunteers whose role gets a radio, and a red **NO** for everyone else. Hovering over YES shows the channel. Only these roles get a radio: the ones on the MIESC Radio Allocation & Channel Assignment sheet, plus Event Manager, Pit Administration and Queuer.
+The Radio column on the Check-In page shows a green **YES** for volunteers whose role gets a radio, and a red **NO** for everyone else. Hovering over YES shows the channel. By default these roles get a radio: the ones on the MIESC Radio Allocation & Channel Assignment sheet, plus Event Manager, Pit Administration and Queuer.
 
 | Channel | Roles |
 | --- | --- |
@@ -126,9 +126,11 @@ The Radio column on the Check-In page shows a green **YES** for volunteers whose
 
 The roles and the other names they may have in the export are listed in [server/src/radio.rs](server/src/radio.rs). Matching is exact, like COI roles, so "Robot Inspector" doesn't get a radio just because "Lead Robot Inspector" does.
 
+An admin changes this on **Settings > Radio Allocation**, which lists every role on the active list and every role that gets a radio by default, with a Yes/No switch and the channel for each. Changes are stored in the database on top of the defaults, and any role can be reset to its default.
+
 ## Name badges
 
-The **Name Badge Generator** page (volunteer and admin accounts) makes badges on Avery 5163 labels (4" x 2", 10 per sheet): the volunteer's first name and last initial in capitals (CODY W.), role and pronouns, then "<current year> FIM Escanaba District Event *Presented By*" and the title sponsor's logo. The **Title sponsor logo** card picks the logo: the built-in Michigan Tech one ([web/src/assets/mtu-logo.png](web/src/assets/mtu-logo.png)) or an uploaded one. Only the admin account can upload or delete logos; anyone can choose which one is used. Uploads (PNG, JPEG, SVG or WebP) are converted to a print-sized PNG in the browser and stored in the database; the choice is shared by every computer. The event line is set in `eventLine` in badgePdf.ts. Long role names are shortened on badges (Safety Manager becomes Safety Mgr.) using the table in [web/src/lib/badgeRoles.ts](web/src/lib/badgeRoles.ts). Pick volunteers, add **Custom badges** for anyone not on the list (the role can be picked from the list's roles or typed in, and is abbreviated the same way), and pick the label to start on (to finish a partly used sheet); the badges open as a PDF in a new tab to print. The PDF is made in the browser ([web/src/lib/badgePdf.ts](web/src/lib/badgePdf.ts)), with the label positions measured from Avery's template ([web/src/lib/avery5163.ts](web/src/lib/avery5163.ts)).
+The **Name Badge Generator** page (volunteer and admin accounts) makes badges on Avery 5163 labels (4" x 2", 10 per sheet): the volunteer's first name and last initial in capitals (CODY W.), role and pronouns, then "<current year> FIM Escanaba District Event *Presented By*" and the title sponsor's logo. The **Title sponsor logo** card picks the logo: the built-in Michigan Tech one ([web/src/assets/mtu-logo.png](web/src/assets/mtu-logo.png)) or an uploaded one. Only the admin account can upload or delete logos; anyone can choose which one is used. Uploads (PNG, JPEG, SVG or WebP) are converted to a print-sized PNG in the browser and stored in the database; the choice is shared by every computer. The event line is set in `eventLine` in badgePdf.ts. Long role names are shortened on badges (Safety Manager becomes Safety Mgr.). An admin edits these on **Settings > Role Abbreviations**, which lists every role on the active list and every role with a built-in abbreviation ([server/src/abbreviations.rs](server/src/abbreviations.rs)); a role written "A / B" applies to volunteers holding both. Pick volunteers, add **Custom badges** for anyone not on the list (the role can be picked from the list's roles or typed in, and is abbreviated the same way), and pick the label to start on (to finish a partly used sheet); the badges open as a PDF in a new tab to print. The PDF is made in the browser ([web/src/lib/badgePdf.ts](web/src/lib/badgePdf.ts)), with the label positions measured from Avery's template ([web/src/lib/avery5163.ts](web/src/lib/avery5163.ts)).
 
 Print at **Actual size**, not Fit to page. **Print alignment test** prints the label outlines on plain paper to hold against a label sheet; if a printer is off, the move right/down settings shift everything and are remembered on that computer.
 

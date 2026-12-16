@@ -12,7 +12,14 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { api, sponsorLogoUrl, type SponsorLogo, type User, type Volunteer } from '@/api'
+import {
+  api,
+  sponsorLogoUrl,
+  type RoleAbbreviation,
+  type SponsorLogo,
+  type User,
+  type Volunteer,
+} from '@/api'
 import { Combobox } from '@/components/Combobox'
 import { SponsorLogoCard } from '@/components/SponsorLogoCard'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -31,7 +38,7 @@ import {
   showPdf,
   type Badge,
 } from '@/lib/badgePdf'
-import { ABBREVIATED_ROLES, badgeTitle } from '@/lib/badgeRoles'
+import { abbreviationMap, badgeTitle, type Abbreviations } from '@/lib/badgeRoles'
 import { plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -41,8 +48,16 @@ const MAX_NUDGE = 0.5
 /** Whether printed badges are hidden, remembered on this computer. */
 const HIDE_PRINTED_KEY = 'vci.badges.hidePrinted'
 
-/** A badge typed in by hand, for someone not on the volunteer list. */
-interface CustomBadge extends Badge {
+/** What's typed in for a badge for someone not on the volunteer list. */
+interface CustomEntry {
+  firstName: string
+  lastName: string
+  pronouns: string | null
+  /** As typed; abbreviated when printed. */
+  role: string | null
+}
+
+interface CustomBadge extends CustomEntry {
   key: number
 }
 
@@ -85,8 +100,13 @@ function matches(v: Volunteer, query: string): boolean {
   )
 }
 
-function toBadge(v: Volunteer): Badge {
-  return { firstName: v.first_name, lastName: v.last_name, pronouns: v.pronouns, role: v.role }
+function toBadge(v: Volunteer, abbreviations: Abbreviations): Badge {
+  return {
+    firstName: v.first_name,
+    lastName: v.last_name,
+    pronouns: v.pronouns,
+    title: badgeTitle(v.role, abbreviations),
+  }
 }
 
 /**
@@ -100,6 +120,7 @@ export function Badges({ user }: { user: User }) {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [customs, setCustoms] = useState<CustomBadge[]>([])
   const [logos, setLogos] = useState<SponsorLogo[]>([])
+  const [roleList, setRoleList] = useState<RoleAbbreviation[]>([])
   const [showCustomForm, setShowCustomForm] = useState(false)
   const [startAt, setStartAt] = useState(0)
   const [nudge, setNudge] = useState<Nudge>(loadNudge)
@@ -124,7 +145,13 @@ export function Badges({ user }: { user: User }) {
       .sponsorLogos()
       .then(setLogos)
       .catch((e: Error) => setError(e.message))
+    api
+      .roleAbbreviations()
+      .then(setRoleList)
+      .catch((e: Error) => setError(e.message))
   }, [])
+
+  const abbreviations = useMemo(() => abbreviationMap(roleList), [roleList])
 
   useEffect(() => {
     localStorage.setItem(NUDGE_KEY, JSON.stringify(nudge))
@@ -137,7 +164,7 @@ export function Badges({ user }: { user: User }) {
     )
   }, [volunteers, query, hidePrinted])
 
-  /** Every role on the volunteer list, plus those with an abbreviation, A-Z. */
+  /** Every role on the volunteer list, plus those with an abbreviation set, A-Z. */
   const knownRoles = useMemo(() => {
     const roles = new Map<string, string>()
     const add = (role: string) => {
@@ -145,9 +172,9 @@ export function Badges({ user }: { user: User }) {
       if (trimmed && !roles.has(trimmed.toLowerCase())) roles.set(trimmed.toLowerCase(), trimmed)
     }
     for (const v of volunteers ?? []) v.role?.split(',').forEach(add)
-    ABBREVIATED_ROLES.forEach(add)
+    for (const r of roleList) add(r.role)
     return [...roles.values()].sort(compareText)
-  }, [volunteers])
+  }, [volunteers, roleList])
 
   const printedCount = (volunteers ?? []).filter((v) => v.badge_printed_at).length
 
@@ -185,8 +212,8 @@ export function Badges({ user }: { user: User }) {
     }
   }
 
-  function addCustom(badge: Badge) {
-    setCustoms((cs) => [...cs, { ...badge, key: Date.now() + Math.random() }])
+  function addCustom(entry: CustomEntry) {
+    setCustoms((cs) => [...cs, { ...entry, key: Date.now() + Math.random() }])
   }
 
   function clearAll() {
@@ -215,7 +242,10 @@ export function Badges({ user }: { user: User }) {
   async function makeBadges() {
     const chosen = (volunteers ?? []).filter((v) => selected.has(v.id))
     // Volunteers and custom badges together, A-Z as they read on the badge.
-    const badges = [...chosen.map(toBadge), ...customs].sort(byBadgeName)
+    const badges = [
+      ...chosen.map((v) => toBadge(v, abbreviations)),
+      ...customs.map((c) => ({ ...c, title: badgeTitle(c.role, abbreviations) })),
+    ].sort(byBadgeName)
     const logo = logos.find((l) => l.selected)
     const logoUrl = logo ? sponsorLogoUrl(logo.id) : BUILT_IN_LOGO_URL
     if (await makePdf(async () => badgesPdf(badges, { startAt, nudge }, await fetchImage(logoUrl)))) {
@@ -426,6 +456,7 @@ export function Badges({ user }: { user: User }) {
         {showCustomForm && (
           <CustomBadgeForm
             roles={knownRoles}
+            abbreviations={abbreviations}
             onAdd={addCustom}
             onClose={() => setShowCustomForm(false)}
           />
@@ -538,11 +569,13 @@ export function Badges({ user }: { user: User }) {
  */
 function CustomBadgeForm({
   roles,
+  abbreviations,
   onAdd,
   onClose,
 }: {
   roles: string[]
-  onAdd: (badge: Badge) => void
+  abbreviations: Abbreviations
+  onAdd: (entry: CustomEntry) => void
   onClose: () => void
 }) {
   const [form, setForm] = useState(EMPTY_FORM)
@@ -550,15 +583,15 @@ function CustomBadgeForm({
     setForm((f) => ({ ...f, [field]: e.target.value }))
 
   const firstName = form.firstName.trim()
-  const title = badgeTitle(form.role.trim() || null)
+  const title = badgeTitle(form.role.trim() || null, abbreviations)
   // Each role, with what it prints as when that's different.
   const roleOptions = useMemo(
     () =>
       roles.map((role) => {
-        const short = badgeTitle(role)
+        const short = badgeTitle(role, abbreviations)
         return { value: role, hint: short !== role ? short : undefined }
       }),
-    [roles],
+    [roles, abbreviations],
   )
 
   function submit(e: React.FormEvent<HTMLFormElement>) {

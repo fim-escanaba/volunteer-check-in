@@ -1,3 +1,4 @@
+mod abbreviations;
 mod api;
 mod auth;
 mod coi;
@@ -8,6 +9,7 @@ mod hats;
 mod import;
 mod notes;
 mod radio;
+mod roles;
 mod sponsor_logos;
 mod server;
 #[cfg(windows)]

@@ -78,6 +78,28 @@ export interface Account {
   default_password: boolean
 }
 
+/** What a role prints as on name badges. */
+export interface RoleAbbreviation {
+  role: string
+  /** Empty: the role prints in full. */
+  abbreviation: string
+  default_abbreviation: string | null
+  /** Set by an admin rather than the default. */
+  customized: boolean
+  volunteer_count: number
+}
+
+/** Whether a role gets a radio. */
+export interface RadioRole {
+  role: string
+  /** Null: no radio. */
+  channel: number | null
+  default_channel: number | null
+  /** Set by an admin rather than the default. */
+  customized: boolean
+  volunteer_count: number
+}
+
 /** A title sponsor logo uploaded for name badges. */
 export interface SponsorLogo {
   id: number
@@ -198,6 +220,24 @@ export const api = {
     sendJson<SponsorLogo[]>('PUT', '/sponsor-logos/selected', { id }),
 
   deleteSponsorLogo: (id: number) => request<void>(`/sponsor-logos/${id}`, { method: 'DELETE' }),
+
+  /** Every role on the list or with an abbreviation, A-Z. */
+  roleAbbreviations: () => request<RoleAbbreviation[]>('/role-abbreviations'),
+
+  /** Sets what a role prints as ("" for its full name), or null for the default. Admin only. */
+  setRoleAbbreviation: (role: string, abbreviation: string | null) =>
+    sendJson<void>('PUT', '/role-abbreviations', { role, abbreviation }),
+
+  /** Every role on the list or with radio settings, A-Z. Admin only. */
+  radioRoles: () => request<RadioRole[]>('/radio-roles'),
+
+  /** Gives a role a radio on a channel, or none (null). Admin only. */
+  setRadioRole: (role: string, channel: number | null) =>
+    sendJson<void>('PUT', '/radio-roles', { role, channel }),
+
+  /** Puts a role back to its default radio setting. Admin only. */
+  resetRadioRole: (role: string) =>
+    sendJson<void>('PUT', '/radio-roles', { role, channel: null, reset: true }),
 }
 
 /** Where an uploaded logo's image is served. */

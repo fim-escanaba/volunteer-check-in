@@ -3,13 +3,15 @@ import { Navigate, Route, Routes } from 'react-router'
 import { api, type User } from '@/api'
 import { AppShell } from '@/components/AppShell'
 import { appName } from '@/lib/event'
-import { homePath, navFor } from '@/lib/nav'
+import { homePath, pagesFor } from '@/lib/nav'
 import { Badges } from '@/pages/Badges'
 import { CheckIn } from '@/pages/CheckIn'
 import { Notes } from '@/pages/Notes'
-import { Settings } from '@/pages/Settings'
 import { SignIn } from '@/pages/SignIn'
+import { RadioAllocation } from '@/pages/RadioAllocation'
+import { RoleAbbreviations } from '@/pages/RoleAbbreviations'
 import { Users } from '@/pages/Users'
+import { VolunteerListPage } from '@/pages/VolunteerList'
 
 type AuthState =
   | { status: 'loading' }
@@ -20,7 +22,9 @@ type AuthState =
 const PAGES: Record<string, React.ComponentType<{ user: User }>> = {
   '/check-in': CheckIn,
   '/badges': Badges,
-  '/settings': Settings,
+  '/settings/volunteer-list': VolunteerListPage,
+  '/settings/role-abbreviations': RoleAbbreviations,
+  '/settings/radio-allocation': RadioAllocation,
   '/users': Users,
   '/notes': Notes,
 }
@@ -59,7 +63,7 @@ export default function App() {
   return (
     <Routes>
       <Route element={<AppShell user={user} onSignOut={signOut} />}>
-        {navFor(user.role).map(({ path }) => {
+        {pagesFor(user.role).map(({ path }) => {
           const Page = PAGES[path]
           return <Route key={path} path={path} element={<Page user={user} />} />
         })}
