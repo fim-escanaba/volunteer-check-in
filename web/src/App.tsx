@@ -4,6 +4,7 @@ import { api, type User } from '@/api'
 import { AppShell } from '@/components/AppShell'
 import { appName } from '@/lib/event'
 import { homePath, navFor } from '@/lib/nav'
+import { Badges } from '@/pages/Badges'
 import { CheckIn } from '@/pages/CheckIn'
 import { Notes } from '@/pages/Notes'
 import { Settings } from '@/pages/Settings'
@@ -18,6 +19,7 @@ type AuthState =
 /** Pages for each nav path. Each gets the signed-in user. */
 const PAGES: Record<string, React.ComponentType<{ user: User }>> = {
   '/check-in': CheckIn,
+  '/badges': Badges,
   '/settings': Settings,
   '/users': Users,
   '/notes': Notes,

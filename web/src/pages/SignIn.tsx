@@ -40,6 +40,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
       <LogoBackground />
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
+          <img src="/favicon.svg" alt="" className="mx-auto mb-2 size-14" />
           <CardTitle className="text-xl">{appName()}</CardTitle>
           <CardDescription>Sign in to continue</CardDescription>
         </CardHeader>

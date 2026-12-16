@@ -13,6 +13,7 @@ Everything runs on one Windows machine. The installer sets up a background Windo
 | `web/` | React + TypeScript frontend (Vite, Tailwind CSS, shadcn/ui). Add components with `npx shadcn@latest add <name>` in `web/`. |
 | `installer/setup.iss` | Inno Setup script for the Windows installer. |
 | `scripts/build.ps1` | Builds everything and produces the installer in `dist/`. |
+| `scripts/make-icons.py` | Draws the app icon and writes the favicons and `server/app.ico` (the .exe, installer and shortcut icon). Rerun after changing the design. |
 | `.github/workflows/release.yml` | Builds the installer and publishes a GitHub release when a `v*` tag is pushed. |
 
 ## Prerequisites
@@ -124,6 +125,14 @@ The Radio column on the Check-In page shows a green **YES** for volunteers whose
 | 3 | FTA, FTAA, Scorekeeper, CSA, Lead Robot Inspector |
 
 The roles and the other names they may have in the export are listed in [server/src/radio.rs](server/src/radio.rs). Matching is exact, like COI roles, so "Robot Inspector" doesn't get a radio just because "Lead Robot Inspector" does.
+
+## Name badges
+
+The **Name Badge Generator** page (volunteer and admin accounts) makes badges on Avery 5163 labels (4" x 2", 10 per sheet): the volunteer's first name and last initial in capitals (CODY W.), role and pronouns, then "<current year> FIM Escanaba District Event *Presented By*" and the title sponsor's logo. The **Title sponsor logo** card picks the logo: the built-in Michigan Tech one ([web/src/assets/mtu-logo.png](web/src/assets/mtu-logo.png)) or an uploaded one. Only the admin account can upload or delete logos; anyone can choose which one is used. Uploads (PNG, JPEG, SVG or WebP) are converted to a print-sized PNG in the browser and stored in the database; the choice is shared by every computer. The event line is set in `eventLine` in badgePdf.ts. Long role names are shortened on badges (Safety Manager becomes Safety Mgr.) using the table in [web/src/lib/badgeRoles.ts](web/src/lib/badgeRoles.ts). Pick volunteers, add **Custom badges** for anyone not on the list (the role can be picked from the list's roles or typed in, and is abbreviated the same way), and pick the label to start on (to finish a partly used sheet); the badges open as a PDF in a new tab to print. The PDF is made in the browser ([web/src/lib/badgePdf.ts](web/src/lib/badgePdf.ts)), with the label positions measured from Avery's template ([web/src/lib/avery5163.ts](web/src/lib/avery5163.ts)).
+
+Print at **Actual size**, not Fit to page. **Print alignment test** prints the label outlines on plain paper to hold against a label sheet; if a printer is off, the move right/down settings shift everything and are remembered on that computer.
+
+After making badges, **Mark as printed** records them (shared by every computer); **Hide printed** takes them off the list. A badge's printed mark is cleared when a newly uploaded list changes the name, pronouns or role on it, so it shows up to print again; the × on a printed mark clears it by hand.
 
 ## Notes page
 

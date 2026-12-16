@@ -1,4 +1,4 @@
-import { ClipboardCheck, NotebookPen, Settings, Users, type LucideIcon } from 'lucide-react'
+import { ClipboardCheck, IdCard, NotebookPen, Settings, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@/api'
 
 export interface NavItem {
@@ -13,6 +13,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { path: '/notes', label: 'Notes', icon: NotebookPen, roles: ['volunteer', 'admin'] },
   { path: '/check-in', label: 'Check-In', icon: ClipboardCheck, roles: ['volunteer'] },
+  { path: '/badges', label: 'Name Badge Generator', icon: IdCard, roles: ['volunteer', 'admin'] },
   { path: '/users', label: 'Users', icon: Users, roles: ['admin'] },
   { path: '/settings', label: 'Settings', icon: Settings, roles: ['admin'] },
 ]

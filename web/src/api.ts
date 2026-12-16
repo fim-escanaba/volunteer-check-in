@@ -28,6 +28,8 @@ export interface Volunteer {
   years_of_service: number | null
   /** Radio channel if one of the volunteer's roles gets a radio, otherwise null. */
   radio_channel: number | null
+  /** ISO timestamp (UTC) when the name badge was marked as printed, or null. */
+  badge_printed_at: string | null
 }
 
 export interface VolunteerList {
@@ -74,6 +76,17 @@ export interface Account {
   created_at: string
   /** Still using the password it was created with on first start. */
   default_password: boolean
+}
+
+/** A title sponsor logo uploaded for name badges. */
+export interface SponsorLogo {
+  id: number
+  name: string
+  /** Used on badges. With none selected, badges use the built-in logo. */
+  selected: boolean
+  /** ISO timestamp (UTC). */
+  uploaded_at: string
+  uploaded_by: string
 }
 
 export class ApiError extends Error {
@@ -129,6 +142,10 @@ export const api = {
   setCoi: (id: number, confirmed: boolean) =>
     sendJson<Volunteer>('PUT', `/volunteers/${id}/coi`, { confirmed }),
 
+  /** Marks name badges as printed, or as not printed to print them again. */
+  setBadgesPrinted: (ids: number[], printed: boolean) =>
+    sendJson<Volunteer[]>('PUT', '/volunteers/badge-printed', { ids, printed }),
+
   /** Check a volunteer in for one of their scheduled days, or undo it. */
   setDayCheckIn: (id: number, day: DayCode, checkedIn: boolean) =>
     sendJson<Volunteer>('PUT', `/volunteers/${id}/days/${day}/check-in`, {
@@ -164,4 +181,26 @@ export const api = {
     body.append('file', file)
     return request<UploadSummary>('/volunteer-lists', { method: 'POST', body })
   },
+
+  /** Uploaded title sponsor logos, oldest first. */
+  sponsorLogos: () => request<SponsorLogo[]>('/sponsor-logos'),
+
+  /** Uploads a logo (PNG or JPEG), which becomes the selected one. */
+  uploadSponsorLogo: (image: Blob, name: string) => {
+    const body = new FormData()
+    body.append('name', name)
+    body.append('file', image, `${name}.png`)
+    return request<SponsorLogo>('/sponsor-logos', { method: 'POST', body })
+  },
+
+  /** Chooses the logo for badges, or null for the built-in one. Returns every logo. */
+  selectSponsorLogo: (id: number | null) =>
+    sendJson<SponsorLogo[]>('PUT', '/sponsor-logos/selected', { id }),
+
+  deleteSponsorLogo: (id: number) => request<void>(`/sponsor-logos/${id}`, { method: 'DELETE' }),
+}
+
+/** Where an uploaded logo's image is served. */
+export function sponsorLogoUrl(id: number): string {
+  return `/api/sponsor-logos/${id}/image`
 }

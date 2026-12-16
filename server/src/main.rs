@@ -8,6 +8,7 @@ mod hats;
 mod import;
 mod notes;
 mod radio;
+mod sponsor_logos;
 mod server;
 #[cfg(windows)]
 mod service;

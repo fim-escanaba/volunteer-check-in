@@ -28,13 +28,15 @@ export function AppShell({ user, onSignOut }: { user: User; onSignOut: () => voi
   return (
     <SidebarProvider>
       <Sidebar>
-        <SidebarHeader className="px-4 py-4">
+        <SidebarHeader className="flex-row items-center gap-3 px-4 py-4">
+          <img src="/favicon.svg" alt="" className="size-8 shrink-0" />
           <span className="font-semibold leading-tight">{appName()}</span>
         </SidebarHeader>
         <SidebarContent>
           <SidebarGroup>
             <SidebarGroupContent>
-              <SidebarMenu>
+              {/* A gap between items, so the current page and a hovered one don't run together. */}
+              <SidebarMenu className="gap-1.5">
                 {items.map((item) => (
                   <SidebarMenuItem key={item.path}>
                     <SidebarMenuButton asChild isActive={item === current}>

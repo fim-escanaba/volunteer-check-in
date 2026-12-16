@@ -35,14 +35,21 @@ SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\{#AppExe}
+SetupIconFile=..\server\app.ico
 
 [Files]
 Source: "..\server\target\release\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+; The shortcuts' icon. A .url file can't take its icon from the .exe reliably.
+Source: "..\server\app.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [INI]
 ; Internet shortcuts (.url) open the default browser at the app's address.
 Filename: "{autodesktop}\{#AppName}.url"; Section: "InternetShortcut"; Key: "URL"; String: "{#AppUrl}"
+Filename: "{autodesktop}\{#AppName}.url"; Section: "InternetShortcut"; Key: "IconFile"; String: "{app}\app.ico"
+Filename: "{autodesktop}\{#AppName}.url"; Section: "InternetShortcut"; Key: "IconIndex"; String: "0"
 Filename: "{autoprograms}\{#AppName}.url"; Section: "InternetShortcut"; Key: "URL"; String: "{#AppUrl}"
+Filename: "{autoprograms}\{#AppName}.url"; Section: "InternetShortcut"; Key: "IconFile"; String: "{app}\app.ico"
+Filename: "{autoprograms}\{#AppName}.url"; Section: "InternetShortcut"; Key: "IconIndex"; String: "0"
 
 [UninstallDelete]
 Type: files; Name: "{autodesktop}\{#AppName}.url"

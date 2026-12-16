@@ -11,6 +11,7 @@ use crate::hats;
 use crate::import::{self, RowError, Weekday};
 use crate::notes;
 use crate::radio;
+use crate::sponsor_logos;
 use crate::users;
 
 const MAX_UPLOAD_BYTES: usize = 20 * 1024 * 1024;
@@ -22,9 +23,11 @@ pub fn router() -> Router<SqlitePool> {
         .nest("/auth", auth::router())
         .nest("/notes", notes::router())
         .nest("/users", users::router())
+        .nest("/sponsor-logos", sponsor_logos::router())
         .route("/volunteers", get(list_volunteers))
         .route("/volunteers/{id}/notes", put(update_notes))
         .route("/volunteers/{id}/coi", put(update_coi))
+        .route("/volunteers/badge-printed", put(set_badges_printed))
         .route(
             "/volunteers/{id}/days/{day}/check-in",
             put(set_day_check_in),
@@ -65,6 +68,8 @@ pub struct Volunteer {
     pub years_of_service: Option<i64>,
     /// Radio channel, if one of the volunteer's roles gets a radio.
     pub radio_channel: Option<u8>,
+    /// When the name badge was marked as printed, if it has been.
+    pub badge_printed_at: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -80,6 +85,7 @@ struct VolunteerRow {
     checked_in_days: Option<String>,
     coi_confirmed_at: Option<String>,
     years_of_service: Option<i64>,
+    badge_printed_at: Option<String>,
 }
 
 impl From<VolunteerRow> for Volunteer {
@@ -89,6 +95,7 @@ impl From<VolunteerRow> for Volunteer {
             coi_confirmed: r.coi_confirmed_at.is_some(),
             radio_channel: radio::radio_channel(r.role.as_deref()),
             years_of_service: r.years_of_service,
+            badge_printed_at: r.badge_printed_at,
             id: r.id,
             first_name: r.first_name,
             last_name: r.last_name,
@@ -114,7 +121,7 @@ fn split_codes(codes: &str) -> Vec<String> {
 macro_rules! select_volunteer {
     () => {
         "SELECT v.id, v.first_name, v.last_name, v.pronouns, v.role, v.shirt_size, v.notes,
-                v.scheduled_days, v.coi_confirmed_at, v.years_of_service,
+                v.scheduled_days, v.coi_confirmed_at, v.years_of_service, v.badge_printed_at,
                 (SELECT GROUP_CONCAT(d.day) FROM day_check_ins d WHERE d.volunteer_id = v.id)
                     AS checked_in_days
          FROM volunteers v "
@@ -243,6 +250,47 @@ async fn update_coi(
     .await?;
     tracing::info!(volunteer_id = id, confirmed = req.confirmed, by = %user.username, "COI updated");
     Ok(Json(fetch_volunteer(&pool, id).await?))
+}
+
+#[derive(Debug, Deserialize)]
+struct BadgesPrintedRequest {
+    ids: Vec<i64>,
+    printed: bool,
+}
+
+/// Marks volunteers' name badges as printed, or as not printed (to print again).
+/// Returns those volunteers; unknown ids are skipped.
+async fn set_badges_printed(
+    user: CurrentUser,
+    State(pool): State<SqlitePool>,
+    Json(req): Json<BadgesPrintedRequest>,
+) -> AppResult<Json<Vec<Volunteer>>> {
+    let mut tx = pool.begin().await?;
+    for &id in &req.ids {
+        sqlx::query(
+            "UPDATE volunteers
+             SET badge_printed_at = CASE WHEN ?2 THEN strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END,
+                 badge_printed_by = CASE WHEN ?2 THEN ?3 END
+             WHERE id = ?1",
+        )
+        .bind(id)
+        .bind(req.printed)
+        .bind(&user.username)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    tracing::info!(count = req.ids.len(), printed = req.printed, by = %user.username, "badges marked");
+
+    let mut volunteers = Vec::with_capacity(req.ids.len());
+    for &id in &req.ids {
+        match fetch_volunteer(&pool, id).await {
+            Ok(v) => volunteers.push(v),
+            Err(AppError::NotFound) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(Json(volunteers))
 }
 
 #[derive(Debug, Deserialize)]
@@ -405,11 +453,17 @@ async fn upload_volunteer_list(
             Some(id) => {
                 // The new list is authoritative for everything it contains.
                 // Notes are edited in the app, so a file only fills in a blank note.
+                // A printed badge needs printing again if what's on it changed;
+                // on the right of SET, columns still hold their old values.
                 sqlx::query(
                     "UPDATE volunteers
                      SET first_name = ?2, last_name = ?3, phone = ?4, pronouns = ?5, role = ?6,
                          shirt_size = ?7, notes = COALESCE(notes, ?8), scheduled_days = ?9,
                          list_id = ?10, years_of_service = COALESCE(?11, years_of_service),
+                         badge_printed_at = CASE WHEN first_name IS ?2 AND last_name IS ?3
+                             AND pronouns IS ?5 AND role IS ?6 THEN badge_printed_at END,
+                         badge_printed_by = CASE WHEN first_name IS ?2 AND last_name IS ?3
+                             AND pronouns IS ?5 AND role IS ?6 THEN badge_printed_by END,
                          updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
                      WHERE id = ?1",
                 )
