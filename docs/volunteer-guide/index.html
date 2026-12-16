@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MIESC Volunteer Check-In: Volunteer Guide</title>
+<style>
+  @page { size: Letter; margin: 0.6in 0.65in; }
+  :root { --blue: #0066B3; --ink: #1d232b; --muted: #5b6573; --line: #dde3ea; --green: #16a34a; --red: #dc2626; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 10.5pt/1.5 "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+  h1 { font-size: 24pt; line-height: 1.15; margin: 0; }
+  h2 { font-size: 16pt; margin: 0 0 6pt; color: var(--blue); display: flex; align-items: center; gap: 8pt; }
+  h2 .num { background: var(--blue); color: #fff; border-radius: 50%; width: 22pt; height: 22pt; font-size: 11pt; display: inline-flex; align-items: center; justify-content: center; }
+  h3 { font-size: 11.5pt; margin: 12pt 0 3pt; }
+  p { margin: 0 0 6pt; }
+  ol, ul { margin: 0 0 6pt; padding-left: 16pt; }
+  li { margin-bottom: 2pt; }
+  img.shot { display: block; width: 100%; border-radius: 6pt; border: 1px solid #000; box-shadow: 0 1pt 4pt rgba(0,0,0,.18); }
+  figure { margin: 6pt 0 10pt; break-inside: avoid; }
+  figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 3pt; }
+  .page { break-after: page; }
+  .page:last-child { break-after: auto; }
+  .cover { display: flex; align-items: center; gap: 14pt; padding-bottom: 12pt; border-bottom: 3pt solid var(--blue); margin-bottom: 14pt; }
+  .cover img { width: 54pt; height: 54pt; }
+  .cover .sub { color: var(--muted); font-size: 12pt; margin-top: 3pt; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14pt; align-items: start; }
+  .cols.wide-left { grid-template-columns: 1.35fr 1fr; }
+  .card { border: 1px solid var(--line); border-radius: 8pt; padding: 9pt 11pt; background: #f7f9fb; break-inside: avoid; }
+  .card h3 { margin-top: 0; }
+  .tip { border-left: 3pt solid var(--blue); background: #eef5fb; padding: 6pt 10pt; border-radius: 0 6pt 6pt 0; margin: 8pt 0; break-inside: avoid; }
+  .warn { border-left-color: #d97706; background: #fdf5e8; }
+  .chip { display: inline-block; font-size: 8pt; font-weight: 700; color: #fff; border-radius: 4pt; padding: 0 5pt; line-height: 15pt; min-width: 20pt; text-align: center; vertical-align: 1pt; }
+  .g { background: var(--green); } .r { background: var(--red); }
+  .x { color: #9aa3ad; background: #fff; border: 1px dashed #9aa3ad; }
+  table.legend { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt; }
+  table.legend td { padding: 3pt 6pt 3pt 0; vertical-align: top; border-bottom: 1px solid var(--line); }
+  table.legend td:first-child { width: 72pt; white-space: nowrap; }
+  .pages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10pt; margin: 4pt 0 12pt; }
+  .pages .card p { margin: 0; font-size: 9.5pt; color: var(--muted); }
+  .pages .card b { display: block; color: var(--ink); font-size: 11pt; }
+  .steps li { margin-bottom: 4pt; }
+  .small { font-size: 9pt; color: var(--muted); }
+  img.narrow { max-width: 200pt; margin-left: auto; }
+</style>
+</head>
+<body>
+
+<!-- Page 1: welcome, signing in, Check-In -->
+<section class="page">
+  <div class="cover">
+    <img src="img/icon.svg" alt="">
+    <div>
+      <h1>MIESC Volunteer Check-In</h1>
+      <div class="sub">Volunteer guide: checking people in, sharing notes and printing name badges</div>
+    </div>
+  </div>
+
+  <div class="pages">
+    <div class="card"><b>Check-In</b><p>Find a volunteer, check them in for the day, hand out radios and collect COI forms.</p></div>
+    <div class="card"><b>Notes</b><p>Leave messages for everyone working the volunteer desk.</p></div>
+    <div class="card"><b>Name Badge Generator</b><p>Print name badges on Avery 5163 labels, 10 to a sheet.</p></div>
+  </div>
+
+  <div class="cols wide-left">
+    <div>
+      <h2><span class="num">1</span>Sign in</h2>
+      <ol class="steps">
+        <li>Open the app with the <b>MIESC Volunteer Check-In</b> shortcut on the desktop, or in a browser at the address the volunteer coordinator gives you.</li>
+        <li>Enter the <b>volunteer</b> username and the password from the coordinator.</li>
+        <li>Click <b>Sign in</b>. The pages are listed down the left side.</li>
+      </ol>
+      <p class="small">Everyone at the desk can share one sign-in. When you're done for the day, click <b>Sign out</b> at the bottom left.</p>
+    </div>
+    <figure><img class="shot" src="img/sign-in.png" alt="The sign-in page"></figure>
+  </div>
+
+  <h2 style="margin-top:8pt"><span class="num">2</span>Check volunteers in</h2>
+  <p>The <b>Check-In</b> page lists every volunteer. Type part of a name, role or shirt size in <b>Search volunteers</b> to find someone fast. Click a column heading to sort by it.</p>
+  <figure>
+    <img class="shot" src="img/check-in.png" alt="The Check-In page">
+    <figcaption>The Check-In page. Every row is one volunteer.</figcaption>
+  </figure>
+</section>
+
+<!-- Page 2: reading a row -->
+<section class="page">
+  <h3 style="margin-top:0">Reading a volunteer's row</h3>
+  <figure>
+    <img class="shot" src="img/check-in-search.png" alt="Search results showing one volunteer">
+    <figcaption>Searching for “dev” finds Dev Patel. He's checked in Thursday and Friday, isn't checked in for Saturday yet, and gets a radio.</figcaption>
+  </figure>
+
+  <div class="cols">
+    <div class="card">
+      <h3>Scheduled Days: checking in</h3>
+      <p>There's a box for each day: <b>W</b>, <b>TH</b>, <b>F</b>, <b>S</b>.</p>
+      <table class="legend">
+        <tr><td><span class="chip r">F</span></td><td>Scheduled that day but not checked in yet. <b>Click it to check them in.</b></td></tr>
+        <tr><td><span class="chip g">F</span></td><td>Checked in. Clicked by mistake? Click again to undo.</td></tr>
+        <tr><td><span class="chip x">W</span></td><td>Not scheduled that day.</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Radio</h3>
+      <table class="legend">
+        <tr><td><span class="chip g">YES</span></td><td>Their role gets a radio. Hover over it to see the channel.</td></tr>
+        <tr><td><span class="chip r">NO</span></td><td>No radio for this role.</td></tr>
+      </table>
+      <h3>Conflict of Interest</h3>
+      <table class="legend">
+        <tr><td><span class="chip r">Needed</span></td><td>Their role needs a COI form. Click it when you receive the form.</td></tr>
+        <tr><td><span class="chip g">Received</span></td><td>Form is in. Click again to undo.</td></tr>
+      </table>
+      <p class="small">Blank means their role doesn't need a form.</p>
+    </div>
+  </div>
+
+  <h3>Notes about a volunteer</h3>
+  <p>Click the <b>Notes</b> box on someone's row and type. It saves when you click away. Some volunteers start with a reminder, like “Ask if they need a CSA hat.” Once you've asked, delete it.</p>
+  <figure>
+    <img class="shot" src="img/check-in-row.png" alt="A volunteer's notes, days, radio and COI" style="max-width:380pt">
+    <figcaption>Hank needs a hat reminder, is checked in Thursday, still needs Friday, gets no radio and owes a COI form.</figcaption>
+  </figure>
+
+  <h2 style="margin-top:14pt"><span class="num">3</span>Share notes with the desk</h2>
+  <div class="cols">
+    <div>
+      <p>The <b>Notes</b> page is a message board for everyone at the volunteer desk: where the spare radios are, when lunch is, who's covering what.</p>
+      <ol class="steps">
+        <li>Type your name, then your note.</li>
+        <li>Click <b>Add note</b> (or press Ctrl+Enter). The date and time are added for you. The newest notes are at the top.</li>
+      </ol>
+    </div>
+    <figure style="margin-top:0"><img class="shot" src="img/notes.png" alt="The Notes page"></figure>
+  </div>
+</section>
+
+<!-- Page 3: badges -->
+<section class="page">
+  <h2><span class="num">4</span>Print name badges</h2>
+  <p>On the <b>Name Badge Generator</b> page, pick who needs a badge, then print the sheet on <b>Avery 5163</b> labels.</p>
+  <figure>
+    <img class="shot" src="img/badges.png" alt="The Name Badge Generator page">
+    <figcaption>Three volunteers ticked. Green <b>Printed</b> tags show whose badges are already done.</figcaption>
+  </figure>
+
+  <div class="cols wide-left">
+    <div>
+      <ol class="steps">
+        <li><b>Tick the volunteers</b> who need badges. Search to narrow the list, or use <b>Select all</b>.</li>
+        <li>Under <b>Start on label</b>, pick where on the sheet to start. Label 1 is top left. Using a half-used sheet? Pick its first empty label.</li>
+        <li>Click <b>Make badges</b>. The badges open as a PDF in a new tab.</li>
+        <li><b>Print from that tab at Actual size</b> (100%).</li>
+        <li>Back in the app, answer <b>Did they print?</b> with <b>Mark as printed</b>. Something went wrong? Choose <b>Not yet</b>.</li>
+      </ol>
+      <div class="tip warn"><b>Always print at Actual size.</b> “Fit to page” shrinks the badges so they miss the labels.</div>
+      <div class="tip"><b>Hide printed</b> takes everyone who already has a badge off the list, so you only see who still needs one. To reprint someone, click the <b>×</b> on their Printed tag.</div>
+    </div>
+    <div style="max-width:175pt; justify-self:end">
+      <figure><img class="shot" src="img/print-card.png" alt="Print badges card"></figure>
+      <figure><img class="shot" src="img/did-they-print.png" alt="Did they print? card"></figure>
+    </div>
+  </div>
+</section>
+
+<!-- Page 4: custom badges, result, alignment -->
+<section class="page">
+  <h3 style="margin-top:0">Each badge looks like this</h3>
+  <p>The first name and last initial in capitals, the role (long roles are shortened, like “Safety Mgr.”), pronouns, and the event's title sponsor.</p>
+  <figure>
+    <img class="shot" src="img/badge-sheet.png" alt="Printed badges on a label sheet" style="border-color:var(--line); max-width:400pt; margin:0 auto">
+  </figure>
+
+  <div class="cols">
+    <div>
+      <h3>A badge for someone not on the list</h3>
+      <p>For a walk-up volunteer or a guest:</p>
+      <ol class="steps">
+        <li>Click <b>Custom badge</b>.</li>
+        <li>Enter their name. Pick a <b>Role</b> and <b>Pronouns</b> from the lists, or type your own. The preview shows exactly what prints.</li>
+        <li>Click <b>Add badge</b>. It shows at the top of the list, tagged <b>Custom</b>, and prints with everyone else you've ticked.</li>
+      </ol>
+      <figure>
+        <img class="shot" src="img/custom-added.png" alt="A custom badge at the top of the list">
+      </figure>
+      <p class="small">Custom badges aren't saved. Print them before you reload the page.</p>
+    </div>
+    <figure><img class="shot narrow" src="img/custom-badge.png" alt="Custom badge form"></figure>
+  </div>
+
+  <div class="cols" style="margin-top:6pt">
+    <div>
+      <h3>Badges not lining up?</h3>
+      <ol class="steps">
+        <li>Click <b>Print alignment test</b> and print it on <b>plain paper</b> at Actual size.</li>
+        <li>Hold it over a sheet of labels in front of a light. Every box should sit on a label.</li>
+        <li>If it's off, enter how far to move it in <b>Move right</b> and <b>Move down</b> (inches, negative goes left or up), then test again.</li>
+      </ol>
+      <p class="small">The correction is saved on that computer.</p>
+    </div>
+    <figure><img class="shot narrow" src="img/alignment.png" alt="Alignment card"></figure>
+  </div>
+</section>
+
+</body>
+</html>
