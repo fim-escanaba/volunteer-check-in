@@ -342,7 +342,7 @@ export function Badges({ user }: { user: User }) {
                   <span className="min-w-40 font-medium">
                     {c.firstName} {c.lastName}
                   </span>
-                  <span className="w-24 shrink-0 text-muted-foreground">{c.pronouns}</span>
+                  <span className="w-32 shrink-0 text-muted-foreground">{c.pronouns}</span>
                   <span className="truncate text-muted-foreground">{c.role}</span>
                   <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md bg-primary/10 py-0.5 pr-0.5 pl-2 text-xs font-medium">
                     Custom
@@ -398,7 +398,7 @@ export function Badges({ user }: { user: User }) {
                       <span className="min-w-40 font-medium">
                         {v.first_name} {v.last_name}
                       </span>
-                      <span className="w-24 shrink-0 text-muted-foreground">{v.pronouns}</span>
+                      <span className="w-32 shrink-0 text-muted-foreground">{v.pronouns}</span>
                       <span className="truncate text-muted-foreground">{v.role}</span>
                       {v.badge_printed_at && (
                         <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md bg-green-600/15 py-0.5 pr-0.5 pl-2 text-xs font-medium text-green-500">
