@@ -4,6 +4,7 @@ import {
   IdCard,
   NotebookPen,
   Radio,
+  RadioReceiver,
   Settings,
   Tag,
   Users,
@@ -28,6 +29,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { path: '/notes', label: 'Notes', icon: NotebookPen, roles: ['volunteer', 'admin'] },
   { path: '/check-in', label: 'Check-In', icon: ClipboardCheck, roles: ['volunteer', 'admin'] },
+  { path: '/radio-checkout', label: 'Radio Checkout', icon: RadioReceiver, roles: ['volunteer', 'admin'] },
   { path: '/badges', label: 'Name Badge Generator', icon: IdCard, roles: ['volunteer', 'admin'] },
   { path: '/users', label: 'Users', icon: Users, roles: ['admin'] },
   {

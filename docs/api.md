@@ -15,10 +15,12 @@ The server's JSON API, under `/api`. Every endpoint except `health` and `auth/lo
 
 | Method | Path | |
 | --- | --- | --- |
-| GET | `/api/volunteers` | The active list and its volunteers, with their check-ins, COI status, radio channel and badge printed time. |
+| GET | `/api/volunteers` | The active list and its volunteers, with their check-ins, COI status, radio channel, latest radio checkout and badge printed time. |
 | PUT | `/api/volunteers/{id}/notes` | `{"notes"}`. |
 | PUT | `/api/volunteers/{id}/coi` | `{"confirmed": true/false}`. Marks the COI form received or needed. Only for COI roles. |
 | PUT | `/api/volunteers/{id}/days/{day}/check-in` | `{"checked_in": true/false}`. Checks the volunteer in for one scheduled day (`wed`, `thu`, ...) or undoes it. |
+| POST | `/api/volunteers/{id}/radio-checkout` | `{"radio_number"}`. Checks a radio out to the volunteer. 409 if they already have one out, or the radio is out to someone else. |
+| PUT | `/api/volunteers/{id}/radio-checkout/return` | Marks the volunteer's radio returned. |
 | PUT | `/api/volunteers/badge-printed` | `{"ids": [...], "printed": true/false}`. Marks name badges printed or not. Returns those volunteers; unknown ids are skipped. |
 
 ## Volunteer lists (admin)

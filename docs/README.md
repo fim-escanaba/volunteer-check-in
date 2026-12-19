@@ -4,6 +4,7 @@
 
 - [Volunteer Guide (PDF)](volunteer-guide/Volunteer-Guide.pdf): a short illustrated guide to the volunteer side, to print for the check-in table.
 - [Check-In](check-in.md): checking volunteers in, notes, COI forms and radios.
+- [Radio Checkout](radio-checkout.md): handing out radios and taking them back.
 - [Name Badge Generator](name-badges.md): printing name badges on Avery 5163 labels.
 - [Notes](notes.md): the shared event log.
 

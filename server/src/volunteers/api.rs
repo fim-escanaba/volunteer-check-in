@@ -8,6 +8,7 @@ use crate::accounts::auth::{AdminUser, CurrentUser};
 use crate::app::error::{AppError, AppResult};
 use crate::roles::radio::RadioRules;
 use crate::volunteers::import::{self, RowError, Weekday};
+use crate::volunteers::radio_checkout::{self, RadioCheckout};
 use crate::volunteers::{coi, hats};
 
 const MAX_UPLOAD_BYTES: usize = 20 * 1024 * 1024;
@@ -20,6 +21,7 @@ pub fn router() -> Router<SqlitePool> {
         .route("/volunteers/{id}/notes", put(update_notes))
         .route("/volunteers/{id}/coi", put(update_coi))
         .route("/volunteers/badge-printed", put(set_badges_printed))
+        .merge(radio_checkout::router())
         .route(
             "/volunteers/{id}/days/{day}/check-in",
             put(set_day_check_in),
@@ -58,6 +60,8 @@ pub struct Volunteer {
     pub radio_channel: Option<u8>,
     /// When the name badge was marked as printed, if it has been.
     pub badge_printed_at: Option<String>,
+    /// The volunteer's latest radio checkout, returned or not.
+    pub radio_checkout: Option<RadioCheckout>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -74,11 +78,33 @@ struct VolunteerRow {
     coi_confirmed_at: Option<String>,
     years_of_service: Option<i64>,
     badge_printed_at: Option<String>,
+    radio_number: Option<String>,
+    radio_checked_out_at: Option<String>,
+    radio_checked_out_by: Option<String>,
+    radio_returned_at: Option<String>,
+    radio_returned_by: Option<String>,
 }
 
 impl Volunteer {
     fn from_row(r: VolunteerRow, radio: &RadioRules) -> Self {
+        let radio_checkout = match (
+            r.radio_number,
+            r.radio_checked_out_at,
+            r.radio_checked_out_by,
+        ) {
+            (Some(radio_number), Some(checked_out_at), Some(checked_out_by)) => {
+                Some(RadioCheckout {
+                    radio_number,
+                    checked_out_at,
+                    checked_out_by,
+                    returned_at: r.radio_returned_at,
+                    returned_by: r.radio_returned_by,
+                })
+            }
+            _ => None,
+        };
         Volunteer {
+            radio_checkout,
             needs_coi: coi::needs_coi(r.role.as_deref()),
             coi_confirmed: r.coi_confirmed_at.is_some(),
             radio_channel: radio.channel(r.role.as_deref()),
@@ -111,8 +137,13 @@ macro_rules! select_volunteer {
         "SELECT v.id, v.first_name, v.last_name, v.pronouns, v.role, v.shirt_size, v.notes,
                 v.scheduled_days, v.coi_confirmed_at, v.years_of_service, v.badge_printed_at,
                 (SELECT GROUP_CONCAT(d.day) FROM day_check_ins d WHERE d.volunteer_id = v.id)
-                    AS checked_in_days
-         FROM volunteers v "
+                    AS checked_in_days,
+                rc.radio_number, rc.checked_out_at AS radio_checked_out_at,
+                rc.checked_out_by AS radio_checked_out_by, rc.returned_at AS radio_returned_at,
+                rc.returned_by AS radio_returned_by
+         FROM volunteers v
+         LEFT JOIN radio_checkouts rc
+             ON rc.id = (SELECT MAX(id) FROM radio_checkouts WHERE volunteer_id = v.id) "
     };
 }
 
@@ -172,7 +203,7 @@ async fn list_volunteers(
     }))
 }
 
-async fn fetch_volunteer(pool: &SqlitePool, id: i64) -> AppResult<Volunteer> {
+pub(super) async fn fetch_volunteer(pool: &SqlitePool, id: i64) -> AppResult<Volunteer> {
     let radio = RadioRules::load(pool).await?;
     sqlx::query_as::<_, VolunteerRow>(concat!(select_volunteer!(), "WHERE v.id = ?1"))
         .bind(id)

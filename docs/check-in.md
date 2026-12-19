@@ -25,7 +25,7 @@ Some notes are added automatically. When a list is uploaded, volunteers whose ro
 
 ## Radio
 
-The **Radio** column shows a green **YES** for volunteers whose role gets a radio, and a red **NO** for everyone else. Hover over YES to see the channel. Admins choose which roles get radios on **Settings > Radio Allocation**; see [Roles](roles.md#radios).
+The **Radio** column shows a green **YES** for volunteers whose role gets a radio, and a red **NO** for everyone else. Hover over YES to see the channel. Admins choose which roles get radios on **Settings > Radio Allocation**; see [Roles](roles.md#radios). Hand out radios on the [Radio Checkout](radio-checkout.md) page.
 
 ## Conflict of interest (COI) forms
 

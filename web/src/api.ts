@@ -30,6 +30,20 @@ export interface Volunteer {
   radio_channel: number | null
   /** ISO timestamp (UTC) when the name badge was marked as printed, or null. */
   badge_printed_at: string | null
+  /** The latest radio checkout, returned or not; null if they've never had one. */
+  radio_checkout: RadioCheckout | null
+}
+
+/** A radio handed to a volunteer at the check-in desk. */
+export interface RadioCheckout {
+  /** The number on the radio. */
+  radio_number: string
+  /** ISO timestamp (UTC). */
+  checked_out_at: string
+  checked_out_by: string
+  /** ISO timestamp (UTC), or null while the radio is still out. */
+  returned_at: string | null
+  returned_by: string | null
 }
 
 export interface VolunteerList {
@@ -173,6 +187,13 @@ export const api = {
     sendJson<Volunteer>('PUT', `/volunteers/${id}/days/${day}/check-in`, {
       checked_in: checkedIn,
     }),
+
+  /** Hands a volunteer a radio (409 if they have one out, or the radio is out to someone else). */
+  checkOutRadio: (id: number, radioNumber: string) =>
+    sendJson<Volunteer>('POST', `/volunteers/${id}/radio-checkout`, { radio_number: radioNumber }),
+
+  /** Marks a volunteer's radio as returned. */
+  returnRadio: (id: number) => request<Volunteer>(`/volunteers/${id}/radio-checkout/return`, { method: 'PUT' }),
 
   /** Shared event notes, newest first. */
   notes: () => request<EventNote[]>('/notes'),

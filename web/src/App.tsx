@@ -7,6 +7,7 @@ import { homePath, pagesFor } from '@/lib/nav'
 import { Badges } from '@/pages/Badges'
 import { CheckIn } from '@/pages/CheckIn'
 import { Notes } from '@/pages/Notes'
+import { RadioCheckout } from '@/pages/RadioCheckout'
 import { SignIn } from '@/pages/SignIn'
 import { RadioAllocation } from '@/pages/RadioAllocation'
 import { RoleAbbreviations } from '@/pages/RoleAbbreviations'
@@ -21,6 +22,7 @@ type AuthState =
 /** Pages for each nav path. Each gets the signed-in user. */
 const PAGES: Record<string, React.ComponentType<{ user: User }>> = {
   '/check-in': CheckIn,
+  '/radio-checkout': RadioCheckout,
   '/badges': Badges,
   '/settings/volunteer-list': VolunteerListPage,
   '/settings/role-abbreviations': RoleAbbreviations,
